@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Школа ночью — Кот Маркиз</title>
+<style>
+  body { margin:0; overflow:hidden; background:#000; font-family:'Courier New',monospace; color:#fff; }
+  #game { display:block; width:100vw; height:100vh; image-rendering:pixelated; }
+  #hud {
+    position:fixed; top:10px; left:10px; z-index:10;
+    background:rgba(0,0,0,0.6); padding:10px 14px; border:2px solid #6cf;
+    font-size:16px; line-height:1.6; text-shadow:0 0 4px #6cf;
+  }
+  #hud .item { color:#666; }
+  #hud .item.got { color:#7f7; text-shadow:0 0 6px #7f7; }
+  #msg {
+    position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
+    font-size:34px; text-align:center; text-shadow:0 0 12px #f66;
+    color:#fff; z-index:20; pointer-events:none; opacity:0;
+    transition:opacity 0.4s; font-weight:bold;
+  }
+  #msg.show { opacity:1; }
+  #danger {
+    position:fixed; inset:0; pointer-events:none; z-index:5;
+    box-shadow:inset 0 0 200px rgba(255,0,0,0); transition:box-shadow 0.2s;
+  }
+  #danger.on { box-shadow:inset 0 0 200px rgba(255,0,0,0.55); }
+  #start {
+    position:fixed; inset:0; z-index:100; background:#050510;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; padding:20px;
+  }
+  #start h1 { color:#9df; text-shadow:0 0 20px #6cf; margin:0 0 12px; font-size:42px; }
+  #start p { color:#aac; max-width:600px; line-height:1.6; }
+  #start button {
+    margin-top:24px; padding:14px 40px; font-size:20px; font-family:inherit;
+    background:#123; color:#9df; border:2px solid #6cf; cursor:pointer;
+    text-shadow:0 0 8px #6cf; transition:0.2s;
+  }
+  #start button:hover { background:#235; box-shadow:0 0 20px #6cf; }
+  #win { position:fixed; inset:0; z-index:100; background:rgba(0,10,20,0.95);
+    display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+  #win h1 { color:#7f7; text-shadow:0 0 20px #7f7; font-size:48px; }
+</style>
+</head>
+<body>
+<div id="hud">
+  <div>🎒 Пенал:</div>
+  <div class="item" id="i0">○ Ручка</div>
+  <div class="item" id="i1">○ Ластик</div>
+  <div class="item" id="i2">○ Циркуль</div>
+  <div class="item" id="i3">○ Точилка</div>
+</div>
+<div id="danger"></div>
+<div id="msg"></div>
+<canvas id="game"></canvas>
+
+<div id="start">
+  <h1>❄ ШКОЛА НОЧЬЮ ❄</h1>
+  <p>Ты заперт в школе в тёмное время суток. За окном идёт снег, вдалеке светятся панельки.<br>
+  Собери все 4 предмета в пенал: <b>ручку, ластик, циркуль, точилку</b>.<br>
+  Но остерегайся — <b style="color:#f88">кот Маркиз</b> охотится на тебя в темноте.</p>
+  <p style="color:#889; font-size:14px;">WASD / стрелки — движение &nbsp;•&nbsp; Мышь — обзор &nbsp;•&nbsp; E — подобрать предмет</p>
+  <button id="startBtn">НАЧАТЬ</button>
+</div>
+
+<div id="win">
+  <h1>🎉 ТЫ ВЫЖИЛ! 🎉</h1>
+  <p>Пенал собран. Маркиз остался ни с чем.</p>
+  <button onclick="location.reload()" style="margin-top:20px;padding:12px 32px;font-family:inherit;background:#123;color:#7f7;border:2px solid #7f7;cursor:pointer;font-size:18px;">ЗАНОВО</button>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ========== БАЗА ==========
+const canvas = document.getElementById('game');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:false });
+renderer.setPixelRatio(1);
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setClearColor(0x05060f);
+// пиксельный стиль — рендерим в маленькое разрешение
+const PIXEL_SCALE = 3;
+function resize(){
+  const w = Math.floor(window.innerWidth / PIXEL_SCALE);
+  const h = Math.floor(window.innerHeight / PIXEL_SCALE);
+  renderer.setSize(w, h, false);
+  canvas.style.width = '100vw';
+  canvas.style.height = '100vh';
+  canvas.style.imageRendering = 'pixelated';
+  camera.aspect = w/h;
+  camera.updateProjectionMatrix();
+}
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x05060f, 8, 38);
+
+const camera = new THREE.PerspectiveCamera(75, 1, 0.1, 200);
+
+// ========== ОСВЕЩЕНИЕ ==========
+const ambient = new THREE.AmbientLight(0x223344, 0.9);
+scene.add(ambient);
+const moon = new THREE.DirectionalLight(0x8899cc, 0.5);
+moon.position.set(-20, 30, -10);
+scene.add(moon);
+
+// ========== МАТЕРИАЛЫ (стилизованные) ==========
+const matFloor = new THREE.MeshLambertMaterial({ color: 0x2a2a33 });
+const matWall = new THREE.MeshLambertMaterial({ color: 0x3a3a48 });
+const matWallDark = new THREE.MeshLambertMaterial({ color: 0x24242e });
+const matCeil = new THREE.MeshLambertMaterial({ color: 0x1a1a22 });
+const matDoor = new THREE.MeshLambertMaterial({ color: 0x4a3020 });
+
+// ========== ШКОЛА (коридор с комнатами) ==========
+const school = new THREE.Group();
+scene.add(school);
+
+// Полы и потолки — коридор
+function addFloor(x,z,w,d){
+  const g = new THREE.BoxGeometry(w, 0.2, d);
+  const m = new THREE.Mesh(g, matFloor);
+  m.position.set(x, -0.1, z);
+  m.receiveShadow = true;
+  school.add(m);
+}
+function addWall(x,z,w,h,d){
+  const g = new THREE.BoxGeometry(w,h,d);
+  const m = new THREE.Mesh(g, matWall);
+  m.position.set(x, h/2, z);
+  school.add(m);
+  return m;
+}
+
+// Главный коридор 40 x 8 (по X)
+addFloor(0, 0, 40, 8);
+// потолок
+const ceil = new THREE.Mesh(new THREE.BoxGeometry(40,0.2,8), matCeil);
+ceil.position.set(0, 4, 0); school.add(ceil);
+
+// стены коридора
+addWall(0, -4, 40, 4, 0.3);  // дальняя (с окнами)
+addWall(0, 4, 40, 4, 0.3);   // внутренняя (с дверями в классы)
+
+// торцы
+addWall(-20, 0, 0.3, 4, 8);
+addWall(20, 0, 0.3, 4, 8);
+
+// Классы-ниши за внутренней стеной (просто для глубины)
+for (let i = 0; i < 4; i++){
+  const rx = -15 + i*10;
+  // стена класса
+  addWall(rx, 10, 0.3, 4, 8);
+  addFloor(rx, 9, 8, 10);
+  // дверной проём визуально — тёмный прямоугольник
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.4), matDoor);
+  door.position.set(rx, 1.2, 4.1); door.rotation.y = Math.PI;
+  school.add(door);
+}
+
+// Окна — светящиеся плоскости на дальней стене
+const windowMat = new THREE.MeshBasicMaterial({ color: 0x2a4a6a, transparent:true, opacity:0.85 });
+for (let i = 0; i < 6; i++){
+  const wx = -17 + i*7;
+  const w = new THREE.Mesh(new THREE.PlaneGeometry(4, 2.4), windowMat);
+  w.position.set(wx, 2.4, -3.83);
+  school.add(w);
+}
+
+// ========== ПАНЕЛЬКИ ВДАЛЕКЕ (за окнами) ==========
+const panelGroup = new THREE.Group();
+scene.add(panelGroup);
+const panelMat = new THREE.MeshLambertMaterial({ color: 0x1a2030 });
+const panelLightMat = new THREE.MeshBasicMaterial({ color: 0xffee88 });
+for (let i = 0; i < 25; i++){
+  const w = 3 + Math.random()*4;
+  const h = 8 + Math.random()*18;
+  const d = 3;
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), panelMat);
+  const x = -60 + Math.random()*120;
+  const z = -25 - Math.random()*30;
+  b.position.set(x, h/2, z);
+  panelGroup.add(b);
+  // светящиеся окна
+  const lit = Math.random() > 0.6;
+  for (let wy = 0; wy < Math.floor(h/3); wy++){
+    for (let wx = 0; wx < 3; wx++){
+      if (Math.random() > 0.65){
+        const win = new THREE.Mesh(new THREE.PlaneGeometry(0.6,0.8), panelLightMat.clone());
+        win.material.color.setHSL(0.13, 0.6, 0.5 + Math.random()*0.3);
+        win.position.set(
+          b.position.x - w/2 + 0.6 + wx*(w-1.2)/2,
+          1.5 + wy*3,
+          b.position.z + d/2 + 0.01
+        );
+        panelGroup.add(win);
+      }
+    }
+  }
+}
+
+// ========== ФОНАРИ ==========
+const lamps = [];
+function addLamp(x,z,color=0xffaa44){
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,3.5,6),
+    new THREE.MeshLambertMaterial({color:0x333333}));
+  pole.position.y = 1.75;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.25,8,8),
+    new THREE.MeshBasicMaterial({color}));
+  head.position.y = 3.6;
+  g.add(pole, head);
+  const light = new THREE.PointLight(color, 1.2, 12, 2);
+  light.position.y = 3.6;
+  g.add(light);
+  g.position.set(x,0,z);
+  scene.add(g);
+  lamps.push(g);
+}
+// фонари в коридоре (на стенах)
+for (let i = 0; i < 5; i++){
+  addLamp(-16 + i*8, 3.4, 0x88aaff);
+}
+// фонари во дворе (видны через окна)
+for (let i = 0; i < 4; i++){
+  addLamp(-15 + i*10, -12, 0xffaa44);
+}
+
+// ========== СНЕГ ==========
+const SNOW_COUNT = 800;
+const snowGeo = new THREE.BufferGeometry();
+const snowPos = new Float32Array(SNOW_COUNT * 3);
+const snowVel = [];
+for (let i = 0; i < SNOW_COUNT; i++){
+  snowPos[i*3] = -50 + Math.random()*100;
+  snowPos[i*3+1] = Math.random()*25;
+  snowPos[i*3+2] = -40 + Math.random()*60;
+  snowVel.push({
+    y: 0.02 + Math.random()*0.04,
+    x: (Math.random()-0.5)*0.02,
+    z: (Math.random()-0.5)*0.01
+  });
+}
+snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+const snowMat = new THREE.PointsMaterial({ color:0xffffff, size:0.15, transparent:true, opacity:0.9, sizeAttenuation:true });
+const snow = new THREE.Points(snowGeo, snowMat);
+scene.add(snow);
+
+// ========== ИГРОК ==========
+const player = {
+  pos: new THREE.Vector3(0, 1.6, 0),
+  vel: new THREE.Vector3(),
+  yaw: 0, pitch: 0,
+  speed: 6,
+  radius: 0.4
+};
+const keys = {};
+document.addEventListener('keydown', e => { keys[e.code] = true; });
+document.addEventListener('keyup', e => { keys[e.code] = false; });
+
+// мышь
+let pointerLocked = false;
+canvas.addEventListener('click', () => { if (started) canvas.requestPointerLock(); });
+document.addEventListener('pointerlockchange', () => {
+  pointerLocked = document.pointerLockElement === canvas;
+});
+document.addEventListener('mousemove', e => {
+  if (!pointerLocked) return;
+  player.yaw -= e.movementX * 0.0022;
+  player.pitch -= e.movementY * 0.0022;
+  player.pitch = Math.max(-1.2, Math.min(1.2, player.pitch));
+});
+
+// ========== ПРЕДМЕТЫ ==========
+const ITEM_NAMES = ['Ручка','Ластик','Циркуль','Точилка'];
+const ITEM_COLORS = [0x2266ff, 0xff66aa, 0xcccccc, 0xffaa22];
+const itemEmojis = ['🖊️','🧽','📐','✏️'];
+const items = [];
+const collected = [false,false,false,false];
+
+function createItem(idx){
+  const g = new THREE.Group();
+  // основной кристалл
+  const geo = new THREE.OctahedronGeometry(0.35, 0);
+  const mat = new THREE.MeshBasicMaterial({ color: ITEM_COLORS[idx] });
+  const core = new THREE.Mesh(geo, mat);
+  g.add(core);
+  // ореол
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 12),
+    new THREE.MeshBasicMaterial({ color: ITEM_COLORS[idx], transparent:true, opacity:0.15 }));
+  g.add(halo);
+  const light = new THREE.PointLight(ITEM_COLORS[idx], 1.5, 6, 2);
+  g.add(light);
+  g.userData = { idx, baseY: 1.2, t: Math.random()*10 };
+  // позиции по коридору и в классах
+  const spots = [
+    { x:-15, z: 1.5 },
+    { x: -5, z: 2.5 },
+    { x: 10, z: -2.5 },
+    { x: 17, z: 2.5 }
+  ];
+  const s = spots[idx];
+  g.position.set(s.x, 1.2, s.z);
+  scene.add(g);
+  return g;
+}
+for (let i = 0; i < 4; i++) items.push(createItem(i));
+
+// ========== КОТ МАРКИЗ ==========
+const cat = new THREE.Group();
+{
+  const bodyMat = new THREE.MeshLambertMaterial({ color: 0x2a2a2a });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffdd00 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.6, 1.6), bodyMat);
+  body.position.y = 0.5;
+  cat.add(body);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.7,0.6,0.6), bodyMat);
+  head.position.set(0,0.9,0.9);
+  cat.add(head);
+  const ear1 = new THREE.Mesh(new THREE.ConeGeometry(0.12,0.3,4), bodyMat);
+  ear1.position.set(-0.2,1.3,0.9);
+  const ear2 = ear1.clone(); ear2.position.x = 0.2;
+  cat.add(ear1, ear2);
+  const eye1 = new THREE.Mesh(new THREE.SphereGeometry(0.08,6,6), eyeMat);
+  eye1.position.set(-0.15,0.95,1.2);
+  const eye2 = eye1.clone(); eye2.position.x = 0.15;
+  cat.add(eye1, eye2);
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,1,6), bodyMat);
+  tail.position.set(0,0.7,-0.9); tail.rotation.x = -0.6;
+  cat.add(tail);
+  // злой свет глаз
+  const glow = new THREE.PointLight(0xff3300, 1.5, 5, 2);
+  glow.position.set(0,0.95,1.2);
+  cat.add(glow);
+}
+cat.position.set(15, 0, 2);
+scene.add(cat);
+
+const catState = {
+  pos: new THREE.Vector3(15, 0, 2),
+  vel: new THREE.Vector3(),
+  target: new THREE.Vector3(15, 0, 2),
+  mode: 'patrol', // patrol | chase
+  speed: 3.2,
+  timer: 0,
+  visionRange: 14,
+  caught: false
+};
+
+// ========== HUD / UI ==========
+const msgEl = document.getElementById('msg');
+const dangerEl = document.getElementById('danger');
+function showMsg(text, color='#f66', dur=1800){
+  msgEl.textContent = text;
+  msgEl.style.color = color;
+  msgEl.style.textShadow = `0 0 12px ${color}`;
+  msgEl.classList.add('show');
+  clearTimeout(showMsg._t);
+  showMsg._t = setTimeout(()=>msgEl.classList.remove('show'), dur);
+}
+
+// ========== СТАРТ ==========
+let started = false;
+document.getElementById('startBtn').addEventListener('click', () => {
+  document.getElementById('start').style.display = 'none';
+  started = true;
+  canvas.requestPointerLock();
+});
+
+// ========== ЛОГИКА ==========
+function collide(x, z){
+  // коридор: x ∈ [-19.5, 19.5], z ∈ [-3.6, 3.6]
+  const r = player.radius;
+  let nx = x, nz = z;
+  if (nx < -19.5 + r) nx = -19.5 + r;
+  if (nx >  19.5 - r) nx =  19.5 - r;
+  if (nz < -3.6 + r)  nz = -3.6 + r;
+  if (nz >  3.6 - r)  nz =  3.6 - r;
+  return [nx, nz];
+}
+
+function updatePlayer(dt){
+  const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+  const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+  let move = new THREE.Vector3();
+  if (keys['KeyW']||keys['ArrowUp']) move.add(fwd);
+  if (keys['KeyS']||keys['ArrowDown']) move.sub(fwd);
+  if (keys['KeyD']||keys['ArrowRight']) move.add(right);
+  if (keys['KeyA']||keys['ArrowLeft']) move.sub(right);
+  if (move.lengthSq() > 0) move.normalize();
+  // спринт на Shift
+  const sp = player.speed * (keys['ShiftLeft'] ? 1.6 : 1);
+  const nx = player.pos.x + move.x * sp * dt;
+  const nz = player.pos.z + move.z * sp * dt;
+  const [cx, cz] = collide(nx, nz);
+  player.pos.x = cx;
+  player.pos.z = cz;
+  player.pos.y = 1.6;
+}
+
+function updateItems(dt, t){
+  for (const it of items){
+    const idx = it.userData.idx;
+    if (collected[idx]) { it.visible = false; continue; }
+    it.position.y = it.userData.baseY + Math.sin(t*2 + it.userData.t) * 0.15;
+    it.rotation.y += dt * 1.5;
+    // проверка подбора
+    const dx = it.position.x - player.pos.x;
+    const dz = it.position.z - player.pos.z;
+    if (dx*dx + dz*dz < 1.6){
+      collected[idx] = true;
+      document.getElementById('i'+idx).classList.add('got');
+      document.getElementById('i'+idx).textContent = `● ${ITEM_NAMES[idx]}`;
+      showMsg(`✓ ${ITEM_NAMES[idx]} в пенале!`, '#7f7', 1200);
+      checkWin();
+    }
+  }
+}
+
+function checkWin(){
+  if (collected.every(Boolean)){
+    document.exitPointerLock();
+    document.getElementById('win').style.display = 'flex';
+    catState.caught = true;
+  }
+}
+
+function updateCat(dt, t){
+  if (catState.caught) return;
+  const c = catState;
+  // вектор к игроку
+  const toPlayer = new THREE.Vector3(
+    player.pos.x - c.pos.x, 0, player.pos.z - c.pos.z
+  );
+  const dist = toPlayer.length();
+
+  // патруль или погоня
+  if (dist < c.visionRange && !playerInvisible()){
+    c.mode = 'chase';
+  } else if (dist > c.visionRange + 6){
+    c.mode = 'patrol';
+  }
+
+  if (c.mode === 'chase'){
+    // погоня
+    if (dist > 0.01){
+      toPlayer.normalize();
+      c.vel.lerp(toPlayer.multiplyScalar(c.speed * 1.15), 0.1);
+    }
+    // опасность
+    const d = Math.max(0, 1 - dist / c.visionRange);
+    dangerEl.classList.add('on');
+    dangerEl.style.boxShadow = `inset 0 0 ${100 + d*200}px rgba(255,0,0,${0.2 + d*0.5})`;
+    // поймал
+    if (dist < 1.2){
+      catCaught();
+    }
+  } else {
+    // патруль — случайные точки в коридоре
+    c.timer -= dt;
+    if (c.timer <= 0 || c.pos.distanceTo(c.target) < 0.6){
+      c.target.set(-17 + Math.random()*34, 0, -3 + Math.random()*6);
+      c.timer = 3 + Math.random()*3;
+    }
+    const dir = new THREE.Vector3().subVectors(c.target, c.pos);
+    dir.y = 0;
+    if (dir.length() > 0.2){
+      dir.normalize();
+      c.vel.lerp(dir.multiplyScalar(c.speed * 0.6), 0.08);
+    }
+    dangerEl.classList.remove('on');
+  }
+
+  c.pos.x += c.vel.x * dt;
+  c.pos.z += c.vel.z * dt;
+  // границы
+  c.pos.x = Math.max(-19, Math.min(19, c.pos.x));
+  c.pos.z = Math.max(-3.4, Math.min(3.4, c.pos.z));
+
+  cat.position.copy(c.pos);
+  // поворот к движению
+  if (c.vel.lengthSq() > 0.01){
+    const ang = Math.atan2(c.vel.x, c.vel.z);
+    cat.rotation.y = ang;
+  }
+  // лёгкое покачивание
+  cat.position.y = Math.abs(Math.sin(t*8)) * 0.08;
+
+  // подсветка глаз в погоне
+  if (c.mode === 'chase'){
+    cat.children.forEach(ch => {
+      if (ch.isPointLight) ch.intensity = 2.5 + Math.sin(t*10)*0.5;
+    });
+  }
+}
+
+function playerInvisible(){
+  // если стоишь близко к стене — кот тебя не видит? небольшая механика
+  return false;
+}
+
+function catCaught(){
+  catState.caught = true;
+  document.exitPointerLock();
+  showMsg('🐈 МАРКИЗ ПОЙМАЛ ТЕБЯ!', '#f44', 10000);
+  setTimeout(()=>location.reload(), 3000);
+}
+
+function updateSnow(dt){
+  const pos = snowGeo.attributes.position.array;
+  for (let i = 0; i < SNOW_COUNT; i++){
+    pos[i*3]   += snowVel[i].x;
+    pos[i*3+1] -= snowVel[i].y;
+    pos[i*3+2] += snowVel[i].z;
+    if (pos[i*3+1] < 0){
+      pos[i*3+1] = 20 + Math.random()*5;
+      pos[i*3]   = -50 + Math.random()*100;
+      pos[i*3+2] = -40 + Math.random()*60;
+    }
+  }
+  snowGeo.attributes.position.needsUpdate = true;
+}
+
+// ========== ИГРОВОЙ ЦИКЛ ==========
+let last = performance.now();
+let elapsed = 0;
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (!started) { renderer.render(scene, camera); return; }
+  elapsed += dt;
+
+  updatePlayer(dt);
+  updateItems(dt, elapsed);
+  updateCat(dt, elapsed);
+  updateSnow(dt);
+
+  // камера
+  camera.position.copy(player.pos);
+  const dir = new THREE.Vector3(
+    -Math.sin(player.yaw) * Math.cos(player.pitch),
+    Math.sin(player.pitch),
+    -Math.cos(player.yaw) * Math.cos(player.pitch)
+  );
+  camera.lookAt(player.pos.clone().add(dir));
+
+  // мерцание фонарей
+  lamps.forEach((l, i) => {
+    const light = l.children.find(c => c.isPointLight);
+    if (light) light.intensity = 1.0 + Math.sin(elapsed*3 + i)*0.2 + (Math.random()-0.5)*0.1;
+  });
+
+  renderer.render(scene, camera);
+}
+
+resize();
+window.addEventListener('resize', resize);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
