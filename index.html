@@ -29,8 +29,10 @@
         #floor-indicator { color: #4a90e2; font-weight: bold; background: #1a2633; padding: 4px 12px; border-radius: 4px; }
         
         /* Меню старта и финала */
-        #start-screen, #death-screen, #win-screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 200; text-align: center; backdrop-filter: blur(8px); }
-        #start-screen { background: #060910; }
+        #start-screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 200; text-align: center; backdrop-filter: blur(8px); background: #060910; }
+        
+        /* ВАЖНО: Экраны смерти и победы скрыты по умолчанию */
+        #death-screen, #win-screen { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 200; text-align: center; backdrop-filter: blur(8px); }
         #death-screen { background: rgba(120, 0, 0, 0.85); }
         #win-screen { background: rgba(0, 40, 15, 0.85); }
         
@@ -112,7 +114,7 @@ scene.fog = new THREE.FogExp2(0x030508, 0.02);
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 150);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); // Оптимизация для слабых ПК
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -120,7 +122,7 @@ renderer.toneMappingExposure = 1.1;
 document.body.appendChild(renderer.domElement);
 
 // ==========================================
-// 2. ГЕНЕРАЦИЯ ПРОЦЕДУРНЫХ ТЕКСТУР (По референсам)
+// 2. ГЕНЕРАЦИЯ ПРОЦЕДУРНЫХ ТЕКСТУР
 // ==========================================
 function createTexture(w, h, drawFn, repeatX = 1, repeatY = 1) {
     const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
@@ -131,7 +133,6 @@ function createTexture(w, h, drawFn, repeatX = 1, repeatY = 1) {
     return tex;
 }
 
-// Пол: Спортивный паркет (1 этаж)
 const texSportFloor = createTexture(512, 512, (ctx, w, h) => {
     ctx.fillStyle = '#d2a679'; ctx.fillRect(0,0,w,h);
     for(let i=0; i<8000; i++) { ctx.fillStyle = `rgba(100,60,20,${Math.random()*0.15})`; ctx.fillRect(Math.random()*w, Math.random()*h, 2, 4); }
@@ -139,7 +140,6 @@ const texSportFloor = createTexture(512, 512, (ctx, w, h) => {
     for(let i=0; i<=w; i+=128) { ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i,h); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0,i); ctx.lineTo(w,i); ctx.stroke(); }
 }, 6, 6);
 
-// Пол: Светлая плитка (Столовая)
 const texCafeFloor = createTexture(512, 512, (ctx, w, h) => {
     ctx.fillStyle = '#e8e8e8'; ctx.fillRect(0,0,w,h);
     ctx.strokeStyle = '#b0b0b0'; ctx.lineWidth = 6;
@@ -147,7 +147,6 @@ const texCafeFloor = createTexture(512, 512, (ctx, w, h) => {
     for(let i=0; i<3000; i++) { ctx.fillStyle = `rgba(0,0,0,${Math.random()*0.05})`; ctx.fillRect(Math.random()*w, Math.random()*h, 4, 4); }
 }, 8, 8);
 
-// Стены: Спортзал (светлые с синими панелями)[reference:4]
 const texSportWall = createTexture(512, 512, (ctx, w, h) => {
     ctx.fillStyle = '#f0f4f8'; ctx.fillRect(0,0,w,h*0.7);
     ctx.fillStyle = '#2b5c8f'; ctx.fillRect(0, h*0.7, w, h*0.3);
@@ -155,20 +154,17 @@ const texSportWall = createTexture(512, 512, (ctx, w, h) => {
     for(let i=0; i<w; i+=64) { ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(i, h*0.7, 2, h*0.3); }
 }, 4, 1);
 
-// Стены: Коридор (обои с бордюром)
 const texCorridorWall = createTexture(512, 512, (ctx, w, h) => {
     ctx.fillStyle = '#d4d9de'; ctx.fillRect(0,0,w,h*0.65);
     ctx.fillStyle = '#5c7085'; ctx.fillRect(0, h*0.65, w, h*0.35);
     ctx.fillStyle = '#3e5062'; ctx.fillRect(0, h*0.65 - 12, w, 12);
 }, 6, 1);
 
-// Пол: Коридор (линолеум)
 const texCorridorFloor = createTexture(512, 512, (ctx, w, h) => {
     ctx.fillStyle = '#4a4f56'; ctx.fillRect(0,0,w,h);
     for(let i=0; i<10000; i++) { ctx.fillStyle = `rgba(0,0,0,${Math.random()*0.1})`; ctx.fillRect(Math.random()*w, Math.random()*h, 2, 2); }
 }, 10, 4);
 
-// Материалы
 const matSportFloor = new THREE.MeshStandardMaterial({ map: texSportFloor, roughness: 0.6, metalness: 0.1 });
 const matCafeFloor = new THREE.MeshStandardMaterial({ map: texCafeFloor, roughness: 0.4, metalness: 0.1 });
 const matSportWall = new THREE.MeshStandardMaterial({ map: texSportWall, roughness: 0.8 });
@@ -192,7 +188,6 @@ moonLight.shadow.camera.left = -60; moonLight.shadow.camera.right = 60;
 moonLight.shadow.camera.top = 60; moonLight.shadow.camera.bottom = -60;
 scene.add(moonLight);
 
-// Звезды и луна
 const starGeo = new THREE.BufferGeometry();
 const starPos = new Float32Array(3000 * 3);
 for(let i=0; i<3000; i++) { starPos[i*3] = (Math.random()-0.5)*300; starPos[i*3+1] = Math.random()*120 + 10; starPos[i*3+2] = (Math.random()-0.5)*300 - 50; }
@@ -203,7 +198,7 @@ const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(6, 32, 32), new THREE.M
 moonMesh.position.set(-60, 80, -100); scene.add(moonMesh);
 
 // ==========================================
-// 4. АРХИТЕКТУРА (3 ЭТАЖА + НОВЫЕ ЛОКАЦИИ)
+// 4. АРХИТЕКТУРА
 // ==========================================
 const worldGroup = new THREE.Group(); scene.add(worldGroup);
 const colliders = []; const interactables = [];
@@ -222,127 +217,65 @@ function createBox(x, y, z, w, h, d, mat, collide = true) {
 
 const FLOOR_H = 4.5;
 
-// --- 1 ЭТАЖ: ПРОСТОРНЫЙ ХОЛЛ, СПОРТЗАЛ, СТОЛОВАЯ, РАЗДЕВАЛКА ---
-// Холл / Вход
-createBox(0, -0.1, 0, 30, 0.2, 16, matCafeFloor, false); // Увеличенный холл
+// --- 1 ЭТАЖ ---
+createBox(0, -0.1, 0, 30, 0.2, 16, matCafeFloor, false);
 createBox(0, FLOOR_H, 0, 30, 0.2, 16, matCorridorWall, false);
-// Стены холла
-createBox(0, FLOOR_H/2, 8, 30, FLOOR_H, 0.3, matCorridorWall); // Задняя
-createBox(-15, FLOOR_H/2, 0, 0.3, FLOOR_H, 16, matCorridorWall); // Левая
-createBox(15, FLOOR_H/2, 0, 0.3, FLOOR_H, 16, matCorridorWall); // Правая
-// Дверные проемы (визуальные)
-createBox(-7.5, 2.25, 8, 4, 4.5, 0.4, matGlass, false); // Входная группа
+createBox(0, FLOOR_H/2, 8, 30, FLOOR_H, 0.3, matCorridorWall);
+createBox(-15, FLOOR_H/2, 0, 0.3, FLOOR_H, 16, matCorridorWall);
+createBox(15, FLOOR_H/2, 0, 0.3, FLOOR_H, 16, matCorridorWall);
+createBox(-7.5, 2.25, 8, 4, 4.5, 0.4, matGlass, false);
 
-// Спортзал (Слева от холла)
 createBox(-28, -0.1, 0, 26, 0.2, 16, matSportFloor, false);
 createBox(-28, FLOOR_H, 0, 26, 0.2, 16, matCorridorWall, false);
 createBox(-28, FLOOR_H/2, 8, 26, FLOOR_H, 0.3, matSportWall);
 createBox(-28, FLOOR_H/2, -8, 26, FLOOR_H, 0.3, matSportWall);
 createBox(-41, FLOOR_H/2, 0, 0.3, FLOOR_H, 16, matSportWall);
-// Перегородка между холлом и залом
 createBox(-15, FLOOR_H/2, 0, 0.3, FLOOR_H, 16, matSportWall);
 
-// Столовая (Справа от холла)
 createBox(28, -0.1, 0, 26, 0.2, 16, matCafeFloor, false);
 createBox(28, FLOOR_H, 0, 26, 0.2, 16, matCorridorWall, false);
 createBox(28, FLOOR_H/2, 8, 26, FLOOR_H, 0.3, matCorridorWall);
 createBox(28, FLOOR_H/2, -8, 26, FLOOR_H, 0.3, matCorridorWall);
 createBox(41, FLOOR_H/2, 0, 0.3, FLOOR_H, 16, matCorridorWall);
-// Перегородка между холлом и столовой
 createBox(15, FLOOR_H/2, 0, 0.3, FLOOR_H, 16, matCorridorWall);
 
-// Раздевалка (За спортзалом)
 createBox(-28, -0.1, 16, 26, 0.2, 10, matCorridorFloor, false);
 createBox(-28, FLOOR_H, 16, 26, 0.2, 10, matCorridorWall, false);
 createBox(-28, FLOOR_H/2, 21, 26, FLOOR_H, 0.3, matCorridorWall);
 createBox(-41, FLOOR_H/2, 16, 0.3, FLOOR_H, 10, matCorridorWall);
 
-// Внутренняя стена с дверьми на 1 этаже
-createBox(-28, FLOOR_H/2, 8, 26, FLOOR_H, 0.3, matSportWall);
-createBox(28, FLOOR_H/2, 8, 26, FLOOR_H, 0.3, matCorridorWall);
-
-// --- 2 И 3 ЭТАЖИ (Классические коридоры) ---
+// --- 2 И 3 ЭТАЖИ ---
 function buildFloor(level) {
     const yBase = level * FLOOR_H;
-    createBox(0, yBase - 0.1, 0, 50, 0.2, 8, matCorridorFloor, false); // Коридор
-    createBox(0, yBase + FLOOR_H, 0, 50, 0.2, 8, matCorridorWall, false); // Потолок
-    
-    // Стены коридора
-    createBox(0, yBase + FLOOR_H/2, -4, 50, FLOOR_H, 0.3, matCorridorWall); // Глухая
-    createBox(0, yBase + FLOOR_H/2, 4, 50, FLOOR_H, 0.3, matCorridorWall); // С дверьми
+    createBox(0, yBase - 0.1, 0, 50, 0.2, 8, matCorridorFloor, false);
+    createBox(0, yBase + FLOOR_H, 0, 50, 0.2, 8, matCorridorWall, false);
+    createBox(0, yBase + FLOOR_H/2, -4, 50, FLOOR_H, 0.3, matCorridorWall);
+    createBox(0, yBase + FLOOR_H/2, 4, 50, FLOOR_H, 0.3, matCorridorWall);
     createBox(-25, yBase + FLOOR_H/2, 0, 0.3, FLOOR_H, 8, matCorridorWall);
     createBox(25, yBase + FLOOR_H/2, 0, 0.3, FLOOR_H, 8, matCorridorWall);
-    
-    // Классы (просто объемы за дверьми)
-    for(let i=-15; i<=15; i+=15) {
-        createBox(i, yBase + FLOOR_H/2, 12, 12, FLOOR_H, 15, matWood);
-    }
+    for(let i=-15; i<=15; i+=15) { createBox(i, yBase + FLOOR_H/2, 12, 12, FLOOR_H, 15, matWood); }
 }
-buildFloor(1); // 2 этаж
-buildFloor(2); // 3 этаж
+buildFloor(1); buildFloor(2);
 
-// Лестница (Связующее звено)
+// Лестницы
 function createStairs() {
-    // 1 -> 2
-    for(let i=0; i<10; i++) {
-        const sx = 22 - i*1.2; const sy = i*0.45;
-        createBox(sx, sy, 0, 1.4, 0.45, 6, matMetal, true);
-    }
-    // Площадка 2 этажа
+    for(let i=0; i<10; i++) { const sx = 22 - i*1.2; const sy = i*0.45; createBox(sx, sy, 0, 1.4, 0.45, 6, matMetal, true); }
     createBox(10, 4.4, 0, 5, 0.2, 8, matCorridorFloor, false);
-    
-    // 2 -> 3
-    for(let i=0; i<10; i++) {
-        const sx = -22 + i*1.2; const sy = 4.5 + i*0.45;
-        createBox(sx, sy, 0, 1.4, 0.45, 6, matMetal, true);
-    }
-    // Площадка 3 этажа
+    for(let i=0; i<10; i++) { const sx = -22 + i*1.2; const sy = 4.5 + i*0.45; createBox(sx, sy, 0, 1.4, 0.45, 6, matMetal, true); }
     createBox(-10, 8.9, 0, 5, 0.2, 8, matCorridorFloor, false);
 }
 createStairs();
 
-// ==========================================
-// 5. ДЕТАЛИЗАЦИЯ ЛОКАЦИЙ (По фото референсам)
-// ==========================================
-// --- СПОРТЗАЛ: Ворота, канаты, скамейки[reference:5]---
-for(let i=0; i<3; i++) {
-    createBox(-35, 0.1, -5 + i*5, 0.2, 2, 2, matMetal, true); // Стойки
-}
-createBox(-35, 2, 0, 0.2, 0.2, 12, matMetal, false); // Перекладина
-// Скамейки
+// Детали
+for(let i=0; i<3; i++) createBox(-35, 0.1, -5 + i*5, 0.2, 2, 2, matMetal, true);
+createBox(-35, 2, 0, 0.2, 0.2, 12, matMetal, false);
 for(let i=0; i<3; i++) createBox(-25, 0.3, 5 - i*4, 2, 0.1, 0.8, matWood, true);
-
-// --- СТОЛОВАЯ: Столы, стойка раздачи[reference:6]---
-for(let i=0; i<3; i++) for(let j=0; j<2; j++) {
-    const tx = 20 + i*6; const tz = -4 + j*8;
-    createBox(tx, 0.4, tz, 4, 0.1, 1.5, matWood, true); // Стол
-    createBox(tx, 0.2, tz, 0.2, 0.4, 1.2, matMetal, false); // Ножка
-}
-// Стойка раздачи
+for(let i=0; i<3; i++) for(let j=0; j<2; j++) { const tx = 20 + i*6; const tz = -4 + j*8; createBox(tx, 0.4, tz, 4, 0.1, 1.5, matWood, true); createBox(tx, 0.2, tz, 0.2, 0.4, 1.2, matMetal, false); }
 createBox(35, 0.5, 0, 6, 1, 2, matMetal, true);
+for(let i=0; i<6; i++) createBox(-38, 1.2, 12 + i*1.5, 1.5, 2.4, 1.2, matDarkMetal, true);
+createBox(0, 0.5, 6, 8, 1, 1.5, matWood, true);
+createBox(-10, 0.3, 4, 3, 0.6, 1, matWood, true);
 
-// --- РАЗДЕВАЛКА: Шкафчики[reference:7]---
-for(let i=0; i<6; i++) {
-    createBox(-38, 1.2, 12 + i*1.5, 1.5, 2.4, 1.2, matDarkMetal, true);
-}
-
-// --- ХОЛЛ: Ресепшн, скамейки[reference:8]---
-createBox(0, 0.5, 6, 8, 1, 1.5, matWood, true); // Стойка
-createBox(-10, 0.3, 4, 3, 0.6, 1, matWood, true); // Скамейка
-
-// --- 2 ЭТАЖ: Учительская и Класс ---
-// Учительская (Слева)
-createBox(-15, FLOOR_H + 0.4, 9, 3, 0.1, 1.5, matWood, true);
-createBox(-15, FLOOR_H + 0.1, 9, 0.2, 0.8, 1, matMetal, false);
-// Класс (Справа)
-for(let i=0; i<3; i++) for(let j=0; j<2; j++) {
-    createBox(15 + i*3, FLOOR_H + 0.4, 9 + j*3, 2, 0.8, 1, matWood, true); // Парты
-}
-
-// --- 3 ЭТАЖ: Электрощиток ---
-createBox(0, 2*FLOOR_H + 1.5, 3.8, 2, 2, 0.2, matMetal, true);
-
-// Лампы на потолке во всех коридорах
 function addCeilingLamp(x, y, z, color=0xccddff) {
     createBox(x, y - 0.3, z, 1.5, 0.1, 0.4, matMetal, false);
     const light = new THREE.PointLight(color, 1.2, 12);
@@ -351,7 +284,7 @@ function addCeilingLamp(x, y, z, color=0xccddff) {
 for(let i=-20; i<=20; i+=10) { addCeilingLamp(i, FLOOR_H, 0); addCeilingLamp(i, 2*FLOOR_H, 0); }
 
 // ==========================================
-// 6. КОТ МАРКИЗ
+// 5. КОТ И ИГРОК
 // ==========================================
 const cat = new THREE.Group();
 const catMat = new THREE.MeshStandardMaterial({ color: 0xd97722, roughness: 0.9 });
@@ -365,9 +298,6 @@ cat.add(new THREE.PointLight(0xff0000, 2, 6).translateZ(1.5));
 scene.add(cat);
 const catState = { pos: new THREE.Vector3(20, 0, 0), target: new THREE.Vector3(20, 0, 0), speed: 3.0, state: 'patrol', timer: 0 };
 
-// ==========================================
-// 7. ИГРОК, ФИЗИКА И ВЗАИМОДЕЙСТВИЕ
-// ==========================================
 const player = { pos: new THREE.Vector3(0, 1.7, 5), yaw: Math.PI, pitch: 0, speed: 5, radius: 0.4, velocityY: 0 };
 const keys = {};
 document.addEventListener('keydown', e => keys[e.code] = true);
@@ -386,11 +316,11 @@ document.addEventListener('mousemove', e => {
     player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch));
 });
 
-// Взаимодействия
+// ==========================================
+// 6. КВЕСТЫ
+// ==========================================
 const quests = { items: 0, gymClosed: false, stoveOff: false, lockerChecked: false, journalFound: false, powerOn: false };
-const interactables = [];
 
-// Квест 1: Предметы
 for(let i=0; i<4; i++) {
     const g = new THREE.Group();
     g.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.3), new THREE.MeshStandardMaterial({color:0x44aaff, emissive:0x114488})));
@@ -401,45 +331,23 @@ for(let i=0; i<4; i++) {
     scene.add(g); interactables.push(g);
 }
 
-// Квест 2: Спортзал (1 этаж)
-const gymDoor = createBox(-15, FLOOR_H/2, 4, 2, FLOOR_H, 0.3, matWood);
-gymDoor.userData = { type: 'gym' }; interactables.push(gymDoor);
+const gymDoor = createBox(-15, FLOOR_H/2, 4, 2, FLOOR_H, 0.3, matWood); gymDoor.userData = { type: 'gym' }; interactables.push(gymDoor);
+const stove = createBox(35, 1, -4, 2, 2, 2, matMetal); stove.userData = { type: 'stove' }; interactables.push(stove);
+const locker = createBox(-38, 1.2, 16, 1.5, 2.4, 1.2, matDarkMetal); locker.userData = { type: 'locker' }; interactables.push(locker);
+const journal = createBox(-15, FLOOR_H + 0.5, 9, 0.6, 0.1, 0.8, new THREE.MeshStandardMaterial({color:0xff3333, emissive:0x330000})); journal.userData = { type: 'journal' }; interactables.push(journal);
+const powerBox = createBox(0, 2*FLOOR_H + 1.5, 3.8, 2, 2, 0.2, matMetal); powerBox.userData = { type: 'power' }; interactables.push(powerBox);
 
-// Квест 3: Столовая (1 этаж) - плита
-const stove = createBox(35, 1, -4, 2, 2, 2, matMetal);
-stove.userData = { type: 'stove' }; interactables.push(stove);
-
-// Квест 4: Раздевалка (1 этаж) - шкафчик
-const locker = createBox(-38, 1.2, 16, 1.5, 2.4, 1.2, matDarkMetal);
-locker.userData = { type: 'locker' }; interactables.push(locker);
-
-// Квест 5: Учительская (2 этаж) - журнал
-const journal = createBox(-15, FLOOR_H + 0.5, 9, 0.6, 0.1, 0.8, new THREE.MeshStandardMaterial({color:0xff3333, emissive:0x330000}));
-journal.userData = { type: 'journal' }; interactables.push(journal);
-
-// Квест 6: Электрощиток (3 этаж)
-const powerBox = createBox(0, 2*FLOOR_H + 1.5, 3.8, 2, 2, 0.2, matMetal);
-powerBox.userData = { type: 'power' }; interactables.push(powerBox);
-
-// Обработчик клавиши E
 const promptUI = document.getElementById('prompt');
 document.addEventListener('keydown', (e) => {
     if (e.code === 'KeyE' && isPlaying) {
         for (let obj of interactables) {
             if (obj.position.distanceTo(player.pos) < 3) {
-                if (obj.userData.type === 'item') {
-                    obj.parent.remove(obj); quests.items++; updateQuests();
-                } else if (obj.userData.type === 'gym' && !quests.gymClosed) {
-                    quests.gymClosed = true; obj.material.color.setHex(0x222); updateQuests();
-                } else if (obj.userData.type === 'stove' && !quests.stoveOff) {
-                    quests.stoveOff = true; obj.material.emissive.setHex(0x000000); updateQuests();
-                } else if (obj.userData.type === 'locker' && !quests.lockerChecked) {
-                    quests.lockerChecked = true; obj.material.color.setHex(0x555); updateQuests();
-                } else if (obj.userData.type === 'journal' && !quests.journalFound) {
-                    quests.journalFound = true; obj.visible = false; updateQuests();
-                } else if (obj.userData.type === 'power' && !quests.powerOn) {
-                    quests.powerOn = true; ambient.intensity = 2.0; ambient.color.setHex(0xffffff); updateQuests();
-                }
+                if (obj.userData.type === 'item') { obj.parent.remove(obj); quests.items++; updateQuests(); }
+                else if (obj.userData.type === 'gym' && !quests.gymClosed) { quests.gymClosed = true; obj.material.color.setHex(0x222); updateQuests(); }
+                else if (obj.userData.type === 'stove' && !quests.stoveOff) { quests.stoveOff = true; obj.material.emissive.setHex(0x000000); updateQuests(); }
+                else if (obj.userData.type === 'locker' && !quests.lockerChecked) { quests.lockerChecked = true; obj.material.color.setHex(0x555); updateQuests(); }
+                else if (obj.userData.type === 'journal' && !quests.journalFound) { quests.journalFound = true; obj.visible = false; updateQuests(); }
+                else if (obj.userData.type === 'power' && !quests.powerOn) { quests.powerOn = true; ambient.intensity = 2.0; ambient.color.setHex(0xffffff); updateQuests(); }
             }
         }
     }
@@ -460,7 +368,9 @@ function updateQuests() {
     }
 }
 
-// Логика передвижения и физики
+// ==========================================
+// 7. ФИЗИКА И ГЛАВНЫЙ ЦИКЛ
+// ==========================================
 function updatePhysics(dt) {
     const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
     const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
@@ -469,28 +379,23 @@ function updatePhysics(dt) {
     if (keys['KeyS'] || keys['ArrowDown']) move.sub(fwd);
     if (keys['KeyD'] || keys['ArrowRight']) move.add(right);
     if (keys['KeyA'] || keys['ArrowLeft']) move.sub(right);
-    
     if (move.lengthSq() > 0) move.normalize();
     const sp = player.speed * (keys['ShiftLeft'] ? 1.5 : 1) * dt;
 
-    // Лестницы и высота пола
     let floorY = 1.7;
     if (player.pos.x > 10 && player.pos.x < 22) floorY = 1.7 + ((22 - player.pos.x) / 12) * FLOOR_H;
     else if (player.pos.x <= 10 && player.pos.x > -10) floorY = 1.7 + FLOOR_H;
     else if (player.pos.x <= -10 && player.pos.x > -22) floorY = 1.7 + FLOOR_H + ((player.pos.x - (-22)) / 12) * FLOOR_H;
     else if (player.pos.x <= -10) floorY = 1.7 + 2*FLOOR_H;
 
-    // Гравитация
     player.velocityY -= 12 * dt;
     player.pos.y += player.velocityY * dt;
     if (player.pos.y <= floorY) { player.pos.y = floorY; player.velocityY = 0; }
 
-    // Коллизии
     const r = player.radius;
     let nextX = player.pos.x + move.x * sp;
     let nextZ = player.pos.z + move.z * sp;
     let colX = false, colZ = false;
-    
     for (let box of colliders) {
         if (nextX + r > box.min.x && nextX - r < box.max.x && player.pos.z + r > box.min.z && player.pos.z - r < box.max.z && player.pos.y + 1 > box.min.y && player.pos.y - 1 < box.max.y) colX = true;
         if (player.pos.x + r > box.min.x && player.pos.x - r < box.max.x && nextZ + r > box.min.z && nextZ - r < box.max.z && player.pos.y + 1 > box.min.y && player.pos.y - 1 < box.max.y) colZ = true;
@@ -499,81 +404,51 @@ function updatePhysics(dt) {
     if (!colZ) player.pos.z = nextZ;
 }
 
-// ==========================================
-// 8. ГЛАВНЫЙ ЦИКЛ
-// ==========================================
 let lastTime = performance.now();
-let time = 0;
-
 function animate() {
     requestAnimationFrame(animate);
     const now = performance.now();
     const dt = Math.min((now - lastTime) / 1000, 0.1);
     lastTime = now;
-    time += dt;
 
     if (isPlaying) {
         updatePhysics(dt);
-
-        // Кот
         cat.position.copy(catState.pos);
-        if (player.pos.y < FLOOR_H) { // Кот только на 1 этаже
+        
+        if (player.pos.y < FLOOR_H) {
             const dist = catState.pos.distanceTo(new THREE.Vector3(player.pos.x, 0, player.pos.z));
             catState.state = dist < 18 ? 'chase' : 'patrol';
-            
             if (catState.state === 'chase') {
                 const dir = new THREE.Vector3(player.pos.x - catState.pos.x, 0, player.pos.z - catState.pos.z).normalize();
-                catState.pos.x += dir.x * catState.speed * 1.3 * dt;
-                catState.pos.z += dir.z * catState.speed * 1.3 * dt;
+                catState.pos.x += dir.x * catState.speed * 1.3 * dt; catState.pos.z += dir.z * catState.speed * 1.3 * dt;
                 document.getElementById('danger-vignette').style.boxShadow = 'inset 0 0 200px rgba(255,0,0,0.7)';
-                if (dist < 1.5) {
-                    isPlaying = false; document.exitPointerLock();
-                    document.getElementById('death-screen').style.display = 'flex';
-                }
+                if (dist < 1.5) { isPlaying = false; document.exitPointerLock(); document.getElementById('death-screen').style.display = 'flex'; }
             } else {
                 document.getElementById('danger-vignette').style.boxShadow = 'inset 0 0 200px rgba(255,0,0,0)';
                 catState.timer -= dt;
-                if (catState.timer <= 0) {
-                    catState.target.set(-20 + Math.random() * 40, 0, -3 + Math.random() * 6);
-                    catState.timer = 4 + Math.random() * 3;
-                }
+                if (catState.timer <= 0) { catState.target.set(-20 + Math.random() * 40, 0, -3 + Math.random() * 6); catState.timer = 4 + Math.random() * 3; }
                 const dir = new THREE.Vector3(catState.target.x - catState.pos.x, 0, catState.target.z - catState.pos.z);
-                if (dir.length() > 1) {
-                    dir.normalize();
-                    catState.pos.x += dir.x * catState.speed * 0.5 * dt;
-                    catState.pos.z += dir.z * catState.speed * 0.5 * dt;
-                }
+                if (dir.length() > 1) { dir.normalize(); catState.pos.x += dir.x * catState.speed * 0.5 * dt; catState.pos.z += dir.z * catState.speed * 0.5 * dt; }
             }
-        } else {
-            document.getElementById('danger-vignette').style.boxShadow = 'inset 0 0 200px rgba(255,0,0,0)';
-        }
+        } else { document.getElementById('danger-vignette').style.boxShadow = 'inset 0 0 200px rgba(255,0,0,0)'; }
 
-        // Подсказки и UI
         let near = null;
-        for (let obj of interactables) {
-            if (obj.parent && obj.position.distanceTo(player.pos) < 3) { near = obj; break; }
-        }
+        for (let obj of interactables) { if (obj.parent && obj.position.distanceTo(player.pos) < 3) { near = obj; break; } }
         promptUI.style.display = near ? 'block' : 'none';
         
-        // Обновление UI статуса
         const floor = player.pos.y > 2*FLOOR_H - 1 ? 3 : (player.pos.y > FLOOR_H - 1 ? 2 : 1);
         document.getElementById('floor-indicator').textContent = `Этаж: ${floor}`;
         if (floor === 1) {
             if (player.pos.x < -15) document.getElementById('location-name').textContent = "Спортзал";
             else if (player.pos.x > 15) document.getElementById('location-name').textContent = "Столовая";
             else document.getElementById('location-name').textContent = "Холл / Вход";
-        } else if (floor === 2) {
-            document.getElementById('location-name').textContent = "Учебный коридор (2 этаж)";
-        } else {
-            document.getElementById('location-name').textContent = "Электрощитовая (3 этаж)";
-        }
+        } else if (floor === 2) { document.getElementById('location-name').textContent = "Учебный коридор (2 этаж)"; }
+        else { document.getElementById('location-name').textContent = "Электрощитовая (3 этаж)"; }
     }
 
-    // Камера
     camera.position.copy(player.pos);
     const lookDir = new THREE.Vector3(-Math.sin(player.yaw) * Math.cos(player.pitch), Math.sin(player.pitch), -Math.cos(player.yaw) * Math.cos(player.pitch));
     camera.lookAt(player.pos.clone().add(lookDir));
-
     renderer.render(scene, camera);
 }
 
