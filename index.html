@@ -2,82 +2,109 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Ночная смена — Кот Маркиз (Реалистичная версия)</title>
+<title>Школа: Ночная смена</title>
 <style>
-  body { margin:0; overflow:hidden; background:#000; font-family:'Courier New',monospace; color:#fff; }
+  body { margin:0; overflow:hidden; background:#000; font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color:#fff; user-select: none; }
   #game { display:block; width:100vw; height:100vh; }
-  #hud {
-    position:fixed; top:15px; left:15px; z-index:10;
-    background:rgba(10,10,15,0.85); padding:15px 20px; border:2px solid #4a6fa5;
-    font-size:16px; line-height:1.6; border-radius: 8px; box-shadow: 0 0 15px rgba(0,0,0,0.8);
+  #ui-layer { position:fixed; inset:0; pointer-events:none; z-index:10; }
+  
+  /* Интерфейс целей */
+  #quests {
+    position:absolute; top:20px; left:20px; background:rgba(15,20,30,0.9);
+    padding:15px 25px; border-radius:8px; border-left:4px solid #4a90e2;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.8);
   }
-  #hud .title { color:#fff; margin-bottom:10px; font-weight:bold; font-size:18px; text-transform:uppercase; letter-spacing: 1px;}
-  .task { color:#888; margin-bottom: 6px; transition: all 0.3s; }
-  .task.done { color:#4caf50; text-decoration: line-through; opacity: 0.7; }
-  #msg {
-    position:fixed; top:40%; left:50%; transform:translate(-50%,-50%);
-    font-size:32px; text-align:center; color:#fff; z-index:20; pointer-events:none; opacity:0;
-    transition:opacity 0.4s; font-weight:bold; background: rgba(0,0,0,0.8); padding: 15px 30px; border-radius: 10px; border: 2px solid #fff;
-  }
-  #msg.show { opacity:1; }
-  #danger {
-    position:fixed; inset:0; pointer-events:none; z-index:5;
-    box-shadow:inset 0 0 200px rgba(255,0,0,0); transition:box-shadow 0.2s;
-  }
-  #danger.on { box-shadow:inset 0 0 250px rgba(255,0,0,0.7); }
-  #floor-ind {
-    position:fixed; bottom:25px; right:25px; z-index:10;
-    background:rgba(10,10,15,0.85); padding:10px 20px; border:2px solid #4a6fa5;
-    font-size:20px; color:#fff; border-radius: 8px;
-  }
+  #quests h3 { margin:0 0 10px 0; color:#4a90e2; font-size:18px; letter-spacing:1px; text-transform:uppercase; }
+  .quest-item { color:#ccc; margin-bottom:8px; font-size:15px; transition:all 0.3s; }
+  .quest-item.done { color:#5cb85c; text-decoration:line-through; opacity:0.6; }
+  
+  /* Прицел */
   #crosshair {
-    position:fixed; top:50%; left:50%; width:6px; height:6px; background:rgba(255,255,255,0.6);
-    border-radius:50%; transform:translate(-50%,-50%); z-index:10; pointer-events:none;
+    position:absolute; top:50%; left:50%; width:4px; height:4px; background:#fff;
+    border-radius:50%; transform:translate(-50%,-50%); box-shadow:0 0 5px #fff;
   }
-  #start {
-    position:fixed; inset:0; z-index:100; background:#050510;
-    display:flex; flex-direction:column; align-items:center; justify-content:center;
-    text-align:center; padding:20px; font-family: 'Segoe UI', sans-serif;
+  
+  /* Подсказки */
+  #interaction-prompt {
+    position:absolute; top:60%; left:50%; transform:translate(-50%,-50%);
+    background:rgba(0,0,0,0.8); padding:10px 20px; border-radius:5px; border:1px solid #4a90e2;
+    font-size:18px; display:none; text-align:center;
   }
-  #start h1 { color:#fff; text-shadow:0 0 20px #4a6fa5; margin:0 0 15px; font-size:48px; letter-spacing: 2px; }
-  #start p { color:#aaa; max-width:600px; line-height:1.8; font-size:18px; }
-  #start button {
-    margin-top:30px; padding:15px 50px; font-size:22px; font-weight:bold;
-    background:#1a2a3a; color:#fff; border:2px solid #4a6fa5; cursor:pointer;
-    transition:0.2s; border-radius: 5px;
+  #interaction-prompt span { color:#4a90e2; font-weight:bold; padding:2px 8px; background:#222; border-radius:3px; border:1px solid #555;}
+  
+  /* Спидометр / Статус */
+  #status {
+    position:absolute; bottom:20px; right:20px; background:rgba(15,20,30,0.9);
+    padding:10px 20px; border-radius:8px; border:1px solid #333; font-size:16px; display:flex; gap:20px;
   }
-  #start button:hover { background:#4a6fa5; box-shadow:0 0 20px #4a6fa5; }
-  #win { position:fixed; inset:0; z-index:100; background:rgba(0,10,20,0.95);
-    display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; font-family: 'Segoe UI', sans-serif;}
-  #win h1 { color:#4caf50; text-shadow:0 0 20px #4caf50; font-size:52px; }
+  
+  /* Экран смерти */
+  #death-screen {
+    position:fixed; inset:0; background:rgba(150,0,0,0.6); backdrop-filter:blur(5px);
+    display:none; flex-direction:column; align-items:center; justify-content:center; z-index:100; pointer-events:auto;
+  }
+  #death-screen h1 { font-size:60px; color:#fff; text-shadow:0 0 20px #000; margin-bottom:20px; }
+  
+  /* Экран победы */
+  #win-screen {
+    position:fixed; inset:0; background:rgba(0,50,20,0.8); backdrop-filter:blur(5px);
+    display:none; flex-direction:column; align-items:center; justify-content:center; z-index:100; pointer-events:auto;
+  }
+  #win-screen h1 { font-size:60px; color:#5cb85c; text-shadow:0 0 20px #000; margin-bottom:20px; }
+  
+  /* Меню старта */
+  #start-screen {
+    position:fixed; inset:0; background:#0a0a0f; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; z-index:200; pointer-events:auto; text-align:center;
+  }
+  #start-screen h1 { font-size:50px; margin:0 0 10px 0; text-shadow:0 0 20px #4a90e2; color:#fff; }
+  #start-screen p { color:#888; max-width:600px; line-height:1.8; font-size:18px; margin-bottom:30px; }
+  button {
+    padding:15px 50px; font-size:22px; font-weight:bold; cursor:pointer; background:#1a2a3a;
+    color:#4a90e2; border:2px solid #4a90e2; border-radius:5px; transition:0.2s; text-transform:uppercase; letter-spacing:2px;
+  }
+  button:hover { background:#4a90e2; color:#fff; box-shadow:0 0 20px #4a90e2; }
+  
+  /* Эффект опасности */
+  #danger-vignette { position:fixed; inset:0; box-shadow: inset 0 0 150px rgba(255,0,0,0); transition: box-shadow 0.2s; pointer-events:none; z-index:5;}
 </style>
 </head>
 <body>
-<div id="hud">
-  <div class="title">📋 Список дел:</div>
-  <div class="task" id="t0">1. Собрать 4 предмета в пенал</div>
-  <div class="task" id="t1">2. Вымыть доску в кабинете (1 этаж)</div>
-  <div class="task" id="t2">3. Найти красный учебник в библиотеке (2 этаж)</div>
-  <div class="task" id="t3">4. Включить свет в электрощитке (2 этаж)</div>
-</div>
-<div id="floor-ind">Этаж: 1</div>
-<div id="crosshair"></div>
-<div id="danger"></div>
-<div id="msg"></div>
 <canvas id="game"></canvas>
 
-<div id="start">
-  <h1>ШКОЛА: НОЧНАЯ СМЕНА</h1>
-  <p>Ты задержался в школе допоздна. Сделай все дела по списку и выберись отсюда.<br>
-  Осторожно: по этажам бродит <b>толстый рыжий кот Маркиз</b>. Он не любит, когда нарушают тишину.</p>
-  <p style="font-size:15px; color:#777;">WASD — ходьба • Мышь — обзор • Shift — бег • E — взаимодействие</p>
-  <button id="startBtn">НАЧАТЬ СМЕНУ</button>
+<div id="ui-layer">
+  <div id="quests">
+    <h3>Список дел</h3>
+    <div class="quest-item" id="q0">1. Собрать 4 вещи в пенал</div>
+    <div class="quest-item" id="q1">2. Выключить проектор (1 этаж)</div>
+    <div class="quest-item" id="q2">3. Найти красную книгу (2 этаж)</div>
+    <div class="quest-item" id="q3">4. Включить свет (Электрощиток)</div>
+  </div>
+  <div id="crosshair"></div>
+  <div id="interaction-prompt">Нажмите <span>E</span>, чтобы взаимодействовать</div>
+  <div id="status">
+    <div id="floor-display">Этаж: 1</div>
+  </div>
 </div>
 
-<div id="win">
-  <h1>СМЕНА СДАНА!</h1>
-  <p>Ты успел всё сделать и сбежал от Маркиза.</p>
-  <button onclick="location.reload()" style="margin-top:30px;padding:15px 40px;font-size:20px;font-weight:bold;background:#1a3a1a;color:#fff;border:2px solid #4caf50;cursor:pointer;border-radius:5px;">ИГРАТЬ СНОВА</button>
+<div id="danger-vignette"></div>
+
+<div id="death-screen">
+  <h1>Маркиз тебя поймал...</h1>
+  <button onclick="location.reload()">Попробовать снова</button>
+</div>
+
+<div id="win-screen">
+  <h1>Смена сдана!</h1>
+  <p style="font-size:20px; margin-bottom:30px;">Ты успел всё сделать и сбежал от кота.</p>
+  <button onclick="location.reload()">Играть снова</button>
+</div>
+
+<div id="start-screen">
+  <h1>Школа: Ночная смена</h1>
+  <p>Ты задержался допоздна. Выполни все задания из списка, найди предметы и не попадись в лапы толстому коту Маркизу.</p>
+  <p><b>WASD</b> - Движение | <b>Мышь</b> - Обзор | <b>Shift</b> - Бег | <b>E</b> - Действие</p>
+  <button id="btn-start">Войти в школу</button>
 </div>
 
 <script type="importmap">
@@ -87,593 +114,565 @@
 <script type="module">
 import * as THREE from 'three';
 
-// ========== БАЗА ==========
+// ==========================================
+// 1. ИНИЦИАЛИЗАЦИЯ И ОСВЕЩЕНИЕ
+// ==========================================
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(window.devicePixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(window.devicePixelRatio);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.setClearColor(0x05060a);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x05060a, 0.03);
+scene.background = new THREE.Color(0x05070a);
+scene.fog = new THREE.Fog(0x05070a, 30, 80); // Туман, но дома будут видны
 
-const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 200);
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
 
-// ========== ОСВЕЩЕНИЕ ==========
-const ambient = new THREE.AmbientLight(0x1a2b4c, 0.6); // Тусклый синеватый свет
-scene.add(ambient);
+// Базовый тусклый свет в школе
+const ambientLight = new THREE.AmbientLight(0x2a3b52, 0.8); 
+scene.add(ambientLight);
 
-const moonLight = new THREE.DirectionalLight(0x667799, 0.5);
-moonLight.position.set(-20, 30, -20);
+// Лунный свет с улицы
+const moonLight = new THREE.DirectionalLight(0x6688aa, 0.6);
+moonLight.position.set(-20, 40, -30);
 moonLight.castShadow = true;
 moonLight.shadow.mapSize.width = 2048;
 moonLight.shadow.mapSize.height = 2048;
-moonLight.shadow.camera.near = 1;
-moonLight.shadow.camera.far = 100;
-moonLight.shadow.camera.left = -50;
-moonLight.shadow.camera.right = 50;
-moonLight.shadow.camera.top = 50;
-moonLight.shadow.camera.bottom = -50;
+moonLight.shadow.camera.left = -60;
+moonLight.shadow.camera.right = 60;
+moonLight.shadow.camera.top = 60;
+moonLight.shadow.camera.bottom = -60;
 scene.add(moonLight);
 
-// ========== СИСТЕМА КОЛЛИЗИЙ ==========
+// ==========================================
+// 2. СИСТЕМА КОЛЛИЗИЙ
+// ==========================================
 const colliders = [];
-function addCollider(x, z, w, d, y = 0) {
-  colliders.push({
-    minX: x - w/2, maxX: x + w/2,
-    minZ: z - d/2, maxZ: z + d/2,
-    minY: y, maxY: y + 4
-  });
+function addCollider(x, y, z, w, h, d) {
+    // Создаем невидимый Box3 для физики
+    const box = new THREE.Box3(
+        new THREE.Vector3(x - w/2, y - h/2, z - d/2),
+        new THREE.Vector3(x + w/2, y + h/2, z + d/2)
+    );
+    colliders.push(box);
 }
 
-// ========== МАТЕРИАЛЫ ==========
-const matFloor = new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.8 });
-const matWall = new THREE.MeshStandardMaterial({ color: 0x3b4050, roughness: 0.9 });
-const matCeil = new THREE.MeshStandardMaterial({ color: 0x15151a });
-const matDesk = new THREE.MeshStandardMaterial({ color: 0x5c3a21 });
-const matGlass = new THREE.MeshStandardMaterial({ color: 0x223344, transparent: true, opacity: 0.3, roughness: 0.1, metalness: 0.5 });
+// ==========================================
+// 3. МАТЕРИАЛЫ
+// ==========================================
+const matFloor = new THREE.MeshStandardMaterial({ color: 0x3a3c42, roughness: 0.9 });
+const matWall = new THREE.MeshStandardMaterial({ color: 0x4a5a6a, roughness: 0.8 });
+const matCeil = new THREE.MeshStandardMaterial({ color: 0x1a1c20 });
+const matGlass = new THREE.MeshStandardMaterial({ color: 0x88bbdd, transparent: true, opacity: 0.3, roughness: 0.1, metalness: 0.8 });
+const matWood = new THREE.MeshStandardMaterial({ color: 0x5c3a21 });
+const matStairs = new THREE.MeshStandardMaterial({ color: 0x222222 });
 
-// ========== ГЕНЕРАЦИЯ КАРТЫ ==========
+// ==========================================
+// 4. ГЕНЕРАЦИЯ ШКОЛЫ
+// ==========================================
 const schoolGroup = new THREE.Group();
 scene.add(schoolGroup);
 
-function createBox(x, y, z, w, h, d, mat, isCollider = true) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-  mesh.position.set(x, y, z);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  schoolGroup.add(mesh);
-  if (isCollider) addCollider(x, z, w, d, y - h/2);
-  return mesh;
+function createBox(x, y, z, w, h, d, mat, collide = true) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    schoolGroup.add(mesh);
+    if (collide) addCollider(x, y, z, w, h, d);
+    return mesh;
 }
 
-// Пол и потолки
-createBox(0, -0.1, 0, 44, 0.2, 8, matFloor, false); // Коридор 1 этаж
-createBox(0, 4.4, 0, 44, 0.2, 8, matCeil, false);  // Потолок 1 этаж
-createBox(0, 4.4, 0, 44, 0.2, 8, matFloor, false); // Пол 2 этаж
-createBox(0, 8.9, 0, 44, 0.2, 8, matCeil, false);  // Потолок 2 этаж
+// --- Коридоры ---
+// 1 этаж
+createBox(0, -0.1, 0, 50, 0.2, 10, matFloor, false); // Пол
+createBox(0, 4.4, 0, 50, 0.2, 10, matCeil, false);  // Потолок
+// 2 этаж
+createBox(0, 4.4, 0, 50, 0.2, 10, matFloor, false);
+createBox(0, 8.9, 0, 50, 0.2, 10, matCeil, false);
 
-// Стены коридора (Внешние)
-createBox(0, 2.15, -4, 44, 4.3, 0.2, matWall); // Стена с окнами 1 эт
-createBox(0, 6.65, -4, 44, 4.3, 0.2, matWall); // Стена с окнами 2 эт
-
-// Окна (Визуальные + свет)
-for(let f = 0; f < 2; f++) {
-    const y = f * 4.5 + 2.5;
-    for(let i = -2; i <= 2; i++) {
-        // Стекло
-        createBox(i*8, y, -3.9, 6, 2, 0.1, matGlass, false);
-        // Рама
-        createBox(i*8, y, -3.95, 6.2, 2.2, 0.1, new THREE.MeshStandardMaterial({color:0x222222}), false);
-        // Свет от луны через окно
-        const wLight = new THREE.PointLight(0x5577aa, 0.4, 10);
-        wLight.position.set(i*8, y, -2);
-        schoolGroup.add(wLight);
+// Внешняя стена (с окнами)
+function buildOuterWall(yOffset) {
+    // Нижняя часть
+    createBox(0, yOffset + 0.5, -5, 50, 1, 0.3, matWall);
+    // Верхняя часть
+    createBox(0, yOffset + 3.9, -5, 50, 1, 0.3, matWall);
+    // Простенки между окнами
+    for(let i = -24; i <= 24; i += 8) {
+        createBox(i + 4, yOffset + 2.2, -5, 0.5, 2.4, 0.3, matWall);
+    }
+    // Окна (стекло) и подоконники
+    for(let i = -20; i <= 20; i += 8) {
+        // Подоконник
+        createBox(i, yOffset + 1.1, -4.7, 7, 0.2, 0.8, matWall, false);
+        // Стекло (без коллизии, чтобы можно было смотреть)
+        createBox(i, yOffset + 2.2, -5, 7.5, 2.4, 0.1, matGlass, false);
+        // Рама крестовина
+        createBox(i, yOffset + 2.2, -4.95, 7.5, 0.1, 0.1, matWall, false);
+        createBox(i, yOffset + 2.2, -4.95, 0.1, 2.4, 0.1, matWall, false);
     }
 }
+buildOuterWall(0);
+buildOuterWall(4.5);
 
-// Внутренняя стена коридора (с проемами для комнат)
-function buildInnerWall(floorY, zOffset) {
-    // Левая часть
-    createBox(-17, floorY + 2.15, 4, 10, 4.3, 0.3, matWall);
-    // Правая часть
-    createBox(17, floorY + 2.15, 4, 10, 4.3, 0.3, matWall);
-    // Центральная часть между классами
-    createBox(0, floorY + 2.15, 4, 4, 4.3, 0.3, matWall);
-    // Перегородки с дверями (оставляем проемы 2 метра)
-    // Класс 1 (-12)
-    createBox(-12, floorY + 3.65, 4, 6, 1.3, 0.3, matWall); 
-    // Класс 2 (12)
-    createBox(12, floorY + 3.65, 4, 6, 1.3, 0.3, matWall);
+// Внутренняя стена с дверями
+function buildInnerWall(yOffset) {
+    createBox(0, yOffset + 2.2, 5, 50, 4.4, 0.3, matWall); // Сплошная стена
 }
-buildInnerWall(0, 4);
-buildInnerWall(4.5, 4);
+buildInnerWall(0);
+buildInnerWall(4.5);
 
 // Торцевые стены
-createBox(-22, 2.15, 0, 0.3, 4.3, 8, matWall);
-createBox(22, 2.15, 0, 0.3, 4.3, 8, matWall);
-createBox(-22, 6.65, 0, 0.3, 4.3, 8, matWall);
-createBox(22, 6.65, 0, 0.3, 4.3, 8, matWall);
+createBox(-25, 2.2, 0, 0.3, 4.4, 10, matWall);
+createBox(25, 2.2, 0, 0.3, 4.4, 10, matWall);
+createBox(-25, 6.7, 0, 0.3, 4.4, 10, matWall);
+createBox(25, 6.7, 0, 0.3, 4.4, 10, matWall);
 
-// ========== КОМНАТЫ ==========
-function createRoom(x, z, floor, type) {
-    const y = floor * 4.5;
-    // Пол и потолок
-    createBox(x, y - 0.1, z, 12, 0.2, 12, matFloor, false);
-    createBox(x, y + 4.4, z, 12, 0.2, 12, matCeil, false);
-    
-    // Стены комнаты (дальняя, левая, правая)
-    createBox(x, y + 2.15, z - 6, 12, 4.3, 0.3, matWall);
-    createBox(x - 6, y + 2.15, z, 0.3, 4.3, 12, matWall);
-    createBox(x + 6, y + 2.15, z, 0.3, 4.3, 12, matWall);
-    
-    // Свет в комнате
-    const rLight = new THREE.PointLight(0xffeeaa, 0.8, 15);
-    rLight.position.set(x, y + 3.5, z);
-    schoolGroup.add(rLight);
-    const lamp = new THREE.Mesh(new THREE.BoxGeometry(2, 0.1, 0.5), new THREE.MeshBasicMaterial({color:0xffeeaa}));
-    lamp.position.set(x, y + 4.2, z);
-    schoolGroup.add(lamp);
-
-    // Наполнение
-    if (type === 'class') {
-        // Доска
-        createBox(x, y + 2.5, z - 5.8, 8, 2, 0.1, new THREE.MeshStandardMaterial({color:0x1a3b1a}), false);
-        // Парты
-        for(let i=0; i<2; i++) for(let j=0; j<2; j++) {
-            const dx = x - 3 + j*6;
-            const dz = z - 2 + i*4;
-            createBox(dx, y + 0.4, dz, 2, 0.8, 1, matDesk);
-            // Стулья
-            createBox(dx, y + 0.2, dz + 1, 0.8, 0.4, 0.8, matDesk);
-            // Учебники на партах
-            createBox(dx - 0.3, y + 0.9, dz, 0.4, 0.2, 0.6, new THREE.MeshStandardMaterial({color: 0xaa3333}), false);
-            createBox(dx + 0.2, y + 0.9, dz, 0.3, 0.1, 0.5, new THREE.MeshStandardMaterial({color: 0x3366aa}), false);
-        }
-    } else if (type === 'library') {
-        // Стеллажи с книгами
-        for(let i=0; i<3; i++) {
-            createBox(x - 4 + i*4, y + 1.5, z - 5, 3, 3, 1, matDesk);
-            // Книги (разноцветные полоски)
-            for(let k=0; k<4; k++) {
-                createBox(x - 4 + i*4 - 1 + k*0.6, y + 1.5 + (k%2)*1.2, z - 4.4, 0.4, 0.8, 0.2, new THREE.MeshStandardMaterial({color: Math.random()*0xffffff}), false);
-            }
-        }
-        // Красный учебник (Квест)
-        const redBook = createBox(x, y + 0.4, z, 0.5, 0.15, 0.7, new THREE.MeshStandardMaterial({color: 0xff1111, emissive: 0x550000}), false);
-        redBook.userData = { interact: 'book' };
-        interactables.push(redBook);
-    } else if (type === 'toilet') {
-        // Кабинки
-        for(let i=0; i<3; i++) {
-            const cx = x - 3 + i*3;
-            createBox(cx, y + 1, z - 3, 2, 2, 4, new THREE.MeshStandardMaterial({color: 0x228844}));
-            // Унитаз
-            createBox(cx, y + 0.4, z - 3, 0.8, 0.8, 1.2, new THREE.MeshStandardMaterial({color: 0xeeeeee}), false);
-        }
-        // Раковины
-        createBox(x, y + 0.8, z + 3, 6, 0.2, 1.5, new THREE.MeshStandardMaterial({color: 0xdddddd}));
-    } else if (type === 'electric') {
-        // Электрощиток
-        const panel = createBox(x, y + 2, z - 5.5, 2, 2, 0.3, new THREE.MeshStandardMaterial({color: 0x888888}));
-        panel.userData = { interact: 'electric' };
-        interactables.push(panel);
-        // Провода
-        createBox(x, y + 3.5, z - 5.5, 0.1, 3, 0.1, new THREE.MeshBasicMaterial({color:0x111111}), false);
-    }
-}
-
-const interactables = [];
-
-// 1 этаж
-createRoom(-12, 10, 0, 'class');
-createRoom(12, 10, 0, 'class');
-// 2 этаж
-createRoom(-12, 10, 1, 'library');
-createRoom(12, 10, 1, 'toilet');
-// Щиток на 2 этаже (в конце коридора)
-createBox(20, 4.5 + 2, -3.5, 1.5, 1.5, 0.5, new THREE.MeshStandardMaterial({color:0x888888}));
-interactables.push({ userData: { interact: 'electric' }, position: new THREE.Vector3(20, 6.5, -3.5) });
-
-// Лестница (в конце коридора)
-for(let i=0; i<10; i++) {
-    const step = createBox(-20, 0.22 + i*0.45, 2 + i*0.8, 4, 0.4, 0.8, new THREE.MeshStandardMaterial({color:0x555555}));
-    if(i > 0) { // Чтобы можно было зайти
+// --- ЛЕСТНИЦА (в правом конце) ---
+function buildStairs() {
+    const startX = 20;
+    for(let i = 0; i < 10; i++) {
+        const sx = startX - i * 1.5;
+        const sy = i * 0.45;
+        const step = createBox(sx, sy, 0, 1.6, 0.45, 4, matStairs);
+        // Убираем коллизию верхней части ступеней для плавного подъема
         colliders.pop(); 
+        // Добавляем только переднюю грань
+        addCollider(sx, sy, 0, 1.6, 0.45, 4);
+    }
+    // Площадка 2 этажа
+    createBox(7, 4.4, 0, 4, 0.2, 10, matFloor, false);
+}
+buildStairs();
+
+// --- ДЕТАЛИ ИНТЕРЬЕРА ---
+// Двери в классах (визуальные)
+for(let y = 0; y <= 4.5; y += 4.5) {
+    for(let x = -20; x <= 20; x += 8) {
+        // Дверь
+        createBox(x, y + 1.1, 4.8, 1.8, 2.2, 0.1, matWood, false);
+        // Ручка
+        createBox(x + 0.6, y + 1.1, 4.7, 0.1, 0.1, 0.1, new THREE.MeshStandardMaterial({color:0xffcc00}), false);
+        // Номер кабинета над дверью
+        createBox(x, y + 2.5, 4.8, 1, 0.4, 0.1, new THREE.MeshBasicMaterial({color:0xffffff}), false);
     }
 }
-// Площадка 2 этажа
-createBox(-20, 4.3, 10, 4, 0.2, 4, matFloor, false);
 
-// ========== УЛИЦА (Дома, Фонари) ==========
+// Лампы в коридоре
+function addCorridorLamp(x, y, z) {
+    const light = new THREE.PointLight(0xaaccff, 1.5, 15, 2);
+    light.position.set(x, y, z);
+    scene.add(light);
+    createBox(x, y + 0.2, z, 2, 0.1, 0.4, new THREE.MeshBasicMaterial({color:0xaaccff}), false);
+}
+for(let x = -20; x <= 20; x += 10) {
+    addCorridorLamp(x, 4, 0);
+    addCorridorLamp(x, 8.5, 0);
+}
+
+// --- УЛИЦА ЗА ОКНОМ ---
 const outsideGroup = new THREE.Group();
 scene.add(outsideGroup);
 
 // Панельки
-for(let i=0; i<15; i++) {
-    const w = 6 + Math.random()*4;
-    const h = 15 + Math.random()*15;
-    const d = 6;
-    const bx = -60 + Math.random()*120;
-    const bz = -35 - Math.random()*30;
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({color: 0x11151c}));
+for(let i = 0; i < 20; i++) {
+    const w = 8 + Math.random() * 6;
+    const h = 20 + Math.random() * 25;
+    const d = 8;
+    const bx = -80 + Math.random() * 160;
+    const bz = -20 - Math.random() * 30; // Ближе к окнам
+    
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({color: 0x1a1c24}));
     b.position.set(bx, h/2, bz);
     outsideGroup.add(b);
     
-    // Окна в домах
-    for(let y=0; y<h/3; y++) {
-        for(let x=0; x<3; x++) {
-            if(Math.random() > 0.5) {
-                const win = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1), new THREE.MeshBasicMaterial({color: 0xffcc55}));
-                win.position.set(bx - w/2 + 1 + x*(w-2)/2, 2 + y*3, bz + d/2 + 0.1);
+    // Светящиеся окна
+    for(let wy = 0; wy < h/3; wy++) {
+        for(let wx = 0; wx < 4; wx++) {
+            if(Math.random() > 0.7) {
+                const win = new THREE.Mesh(new THREE.PlaneGeometry(1, 1.5), new THREE.MeshBasicMaterial({color: 0xffdd66}));
+                win.position.set(bx - w/2 + 1.5 + wx*(w-3)/3, 3 + wy*3, bz + d/2 + 0.1);
                 outsideGroup.add(win);
             }
         }
     }
 }
 
-// Фонари на улице
-for(let i=0; i<6; i++) {
-    const lx = -25 + i*10;
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 6), new THREE.MeshStandardMaterial({color:0x222222}));
-    pole.position.set(lx, 3, -12);
+// Уличные фонари
+for(let i = 0; i < 7; i++) {
+    const lx = -30 + i * 10;
+    const lz = -12;
+    // Столб
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.15, 8), new THREE.MeshStandardMaterial({color:0x111111}));
+    pole.position.set(lx, 4, lz);
     outsideGroup.add(pole);
-    
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.4), new THREE.MeshBasicMaterial({color:0xffaa33}));
-    head.position.set(lx, 6, -12);
+    // Фонарь
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.5), new THREE.MeshBasicMaterial({color:0xffaa33}));
+    head.position.set(lx, 8, lz);
     outsideGroup.add(head);
-    
-    const light = new THREE.PointLight(0xffaa33, 2, 20);
-    light.position.set(lx, 6, -12);
+    // Свет
+    const light = new THREE.PointLight(0xffaa33, 3, 25);
+    light.position.set(lx, 8, lz);
     outsideGroup.add(light);
 }
 
-// Мусорки и лавки на улице
-for(let i=0; i<4; i++) {
-    const tx = -15 + i*10;
-    createBox(tx, 0.5, -8, 0.8, 1, 0.8, new THREE.MeshStandardMaterial({color:0x334433}), false);
-    createBox(tx + 2, 0.4, -8, 2, 0.2, 0.8, matDesk, false); // лавка
+// Лавки и урны
+for(let i = 0; i < 4; i++) {
+    const lx = -15 + i * 10;
+    // Лавка
+    createBox(lx, 0.4, -8, 3, 0.1, 1, matWood, false);
+    createBox(lx-1, 0.2, -8, 0.1, 0.4, 1, matStairs, false);
+    createBox(lx+1, 0.2, -8, 0.1, 0.4, 1, matStairs, false);
+    // Урна
+    const trash = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 1), new THREE.MeshStandardMaterial({color:0x334433}));
+    trash.position.set(lx + 2, 0.5, -8);
+    outsideGroup.add(trash);
 }
 
-// ========== СНЕГ (ТОЛЬКО НА УЛИЦЕ) ==========
+// ==========================================
+// 5. СНЕГ (ТОЛЬКО ЗА ОКНОМ)
+// ==========================================
 const snowGeo = new THREE.BufferGeometry();
-const snowCount = 1500;
+const snowCount = 2000;
 const snowPos = new Float32Array(snowCount * 3);
 const snowVel = [];
 for (let i = 0; i < snowCount; i++) {
     snowPos[i*3] = -50 + Math.random()*100;
-    snowPos[i*3+1] = Math.random()*30;
-    snowPos[i*3+2] = -50 + Math.random()*45; // Только за окнами (z от -50 до -5)
-    snowVel.push({ y: 0.02 + Math.random()*0.03, x: (Math.random()-0.5)*0.02 });
+    snowPos[i*3+1] = Math.random()*25;
+    snowPos[i*3+2] = -30 + Math.random()*20; // z от -50 до -10 (строго на улице)
+    snowVel.push({ y: 0.03 + Math.random()*0.04, x: (Math.random()-0.5)*0.03 });
 }
 snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
-const snowMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.15, transparent: true, opacity: 0.8 });
-const snow = new THREE.Points(snowGeo, snowMat);
+const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.2, transparent: true, opacity: 0.8 }));
 scene.add(snow);
 
-// ========== ИГРОК ==========
+// ==========================================
+// 6. ИГРОК И УПРАВЛЕНИЕ
+// ==========================================
 const player = {
-    pos: new THREE.Vector3(-18, 1.7, 0), // Спавн на лестнице
-    yaw: -Math.PI/2, pitch: 0, speed: 5, radius: 0.4
+    pos: new THREE.Vector3(-20, 1.7, 0), // Спавн в левом конце
+    yaw: -Math.PI/2, pitch: 0, speed: 6, radius: 0.4,
+    onGround: true, velocityY: 0
 };
 const keys = {};
 document.addEventListener('keydown', e => { keys[e.code] = true; });
 document.addEventListener('keyup', e => { keys[e.code] = false; });
 
-let pointerLocked = false;
-canvas.addEventListener('click', () => { if (started) canvas.requestPointerLock(); });
-document.addEventListener('pointerlockchange', () => { pointerLocked = document.pointerLockElement === canvas; });
-document.addEventListener('mousemove', e => {
-    if (!pointerLocked) return;
-    player.yaw -= e.movementX * 0.002;
-    player.pitch -= e.movementY * 0.002;
-    player.pitch = Math.max(-1.4, Math.min(1.4, player.pitch));
+let isPlaying = false;
+document.getElementById('btn-start').addEventListener('click', () => {
+    document.getElementById('start-screen').style.display = 'none';
+    isPlaying = true;
+    canvas.requestPointerLock();
 });
 
-// Коллизия (простое скольжение по стенам)
-function checkCollision(newX, newZ, y) {
-    const r = player.radius;
-    // Ограничиваем карту
-    newX = Math.max(-21, Math.min(21, newX));
-    newZ = Math.max(-4, Math.min(16, newZ));
+document.addEventListener('mousemove', e => {
+    if (document.pointerLockElement !== canvas) return;
+    player.yaw -= e.movementX * 0.002;
+    player.pitch -= e.movementY * 0.002;
+    player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch));
+});
 
-    for (let c of colliders) {
-        if (y + 1.7 > c.minY && y - 0.2 < c.maxY) {
-            if (newX + r > c.minX && newX - r < c.maxX && player.pos.z + r > c.minZ && player.pos.z - r < c.maxZ) {
-                return false; // Коллизия по X
-            }
-        }
-    }
-    return true;
-}
-
-function tryMove(dx, dz, y) {
-    const r = player.radius;
-    // Проверка X
-    let nX = player.pos.x + dx;
-    let canX = true;
-    for (let c of colliders) {
-        if (y + 1.6 > c.minY && y - 0.1 < c.maxY && nX + r > c.minX && nX - r < c.maxX && player.pos.z + r > c.minZ && player.pos.z - r < c.maxZ) {
-            canX = false; break;
-        }
-    }
-    if (canX) player.pos.x = nX;
-
-    // Проверка Z
-    let nZ = player.pos.z + dz;
-    let canZ = true;
-    for (let c of colliders) {
-        if (y + 1.6 > c.minY && y - 0.1 < c.maxY && player.pos.x + r > c.minX && player.pos.x - r < c.maxX && nZ + r > c.minZ && nZ - r < c.maxZ) {
-            canZ = false; break;
-        }
-    }
-    if (canZ) player.pos.z = nZ;
-}
-
-function updatePlayer(dt) {
+// Физика игрока (Коллизии)
+function updatePhysics(dt) {
     const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
     const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+    
     let move = new THREE.Vector3();
     if (keys['KeyW'] || keys['ArrowUp']) move.add(fwd);
     if (keys['KeyS'] || keys['ArrowDown']) move.sub(fwd);
     if (keys['KeyD'] || keys['ArrowRight']) move.add(right);
     if (keys['KeyA'] || keys['ArrowLeft']) move.sub(right);
     
-    if (move.lengthSq() > 0) {
-        move.normalize();
-        const sp = player.speed * (keys['ShiftLeft'] ? 1.5 : 1) * dt;
-        
-        // Лестница (обработка высоты Y)
-        if (player.pos.x < -17 && player.pos.x > -22 && player.pos.z > 0) {
-            let targetY = 1.7;
-            if (player.pos.z > 2 && player.pos.z < 10) {
-                targetY = 1.7 + (player.pos.z - 2) * 0.55; // Подъем
-            } else if (player.pos.z >= 10) {
-                targetY = 6.2; // 2 этаж
-            }
-            player.pos.y = targetY;
-        } else {
-            // Если ушли с лестницы, фиксируем высоту по этажу
-            if (player.pos.y > 4) player.pos.y = 6.2;
-            else player.pos.y = 1.7;
+    if (move.lengthSq() > 0) move.normalize();
+    const sp = player.speed * (keys['ShiftLeft'] ? 1.6 : 1) * dt;
+    
+    // Проверка гравитации (спуск/подъем)
+    let floorY = 1.7; // 1 этаж
+    if (player.pos.y > 4) floorY = 6.2; // 2 этаж
+    
+    // Обработка лестницы
+    if (player.pos.x > 4 && player.pos.x < 22) {
+        if (player.pos.y > 1.7 && player.pos.y < 6.2) {
+            floorY = 1.7 + (22 - player.pos.x) * 0.45; // Плавный подъем
         }
-
-        tryMove(move.x * sp, move.z * sp, player.pos.y);
     }
-
-    const floor = player.pos.y > 4.5 ? 2 : 1;
-    document.getElementById('floor-ind').textContent = `Этаж: ${floor}`;
+    
+    player.velocityY -= 9.8 * dt; // Гравитация
+    player.pos.y += player.velocityY * dt;
+    
+    if (player.pos.y <= floorY) {
+        player.pos.y = floorY;
+        player.velocityY = 0;
+    }
+    
+    // Движение по X и Z с проверкой коллизий
+    const r = player.radius;
+    let nextX = player.pos.x + move.x * sp;
+    let nextZ = player.pos.z + move.z * sp;
+    
+    let colX = false;
+    let colZ = false;
+    
+    for (let box of colliders) {
+        // Проверка по X
+        if (nextX + r > box.min.x && nextX - r < box.max.x &&
+            player.pos.z + r > box.min.z && player.pos.z - r < box.max.z &&
+            player.pos.y + 1 > box.min.y && player.pos.y - 1 < box.max.y) {
+            colX = true;
+        }
+        // Проверка по Z
+        if (player.pos.x + r > box.min.x && player.pos.x - r < box.max.x &&
+            nextZ + r > box.min.z && nextZ - r < box.max.z &&
+            player.pos.y + 1 > box.min.y && player.pos.y - 1 < box.max.y) {
+            colZ = true;
+        }
+    }
+    
+    if (!colX) player.pos.x = nextX;
+    if (!colZ) player.pos.z = nextZ;
+    
+    // Ограничитель мира
+    player.pos.x = Math.max(-24, Math.min(24, player.pos.x));
+    player.pos.z = Math.max(-4, Math.min(4.5, player.pos.z));
 }
 
-// ========== ПРЕДМЕТЫ (Сбор) ==========
-const items = [];
-const collected = [false, false, false, false];
-const itemSpots = [
-    {x: -12, z: 10, y: 1.2, f: 0}, // Класс 1
-    {x: 12, z: 10, y: 1.2, f: 0},  // Класс 2
-    {x: 12, z: 10, y: 5.7, f: 1},  // Туалет
-    {x: -12, z: 10, y: 5.7, f: 1}  // Библиотека
-];
+// ==========================================
+// 7. КВЕСТЫ И ИНТЕРАКТИВ
+// ==========================================
+const interactables = [];
+const quests = { items: 0, projector: false, book: false, power: false };
 
-for (let i = 0; i < 4; i++) {
+// Предметы в пенал (Кристаллы)
+for(let i = 0; i < 4; i++) {
     const g = new THREE.Group();
-    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.3), new THREE.MeshStandardMaterial({ color: 0x44aaff, emissive: 0x114488 }));
-    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.5), new THREE.MeshBasicMaterial({ color: 0x44aaff, transparent: true, opacity: 0.2 }));
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.25), new THREE.MeshStandardMaterial({color: 0x44aaff, emissive: 0x114488}));
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.4), new THREE.MeshBasicMaterial({color: 0x44aaff, transparent: true, opacity: 0.3}));
     g.add(core, halo);
-    g.position.set(itemSpots[i].x, itemSpots[i].y, itemSpots[i].z);
-    g.userData = { baseY: itemSpots[i].y, t: Math.random() * 10 };
+    // Разные места
+    if(i === 0) g.position.set(-20, 1.5, 3); // 1 этаж
+    if(i === 1) g.position.set(15, 1.5, -3); // 1 этаж
+    if(i === 2) g.position.set(-10, 6.0, 3); // 2 этаж
+    if(i === 3) g.position.set(0, 6.0, -3); // 2 этаж
+    g.userData = { type: 'item', index: i, baseY: g.position.y };
     scene.add(g);
-    items.push(g);
+    interactables.push(g);
 }
 
-// ========== КОТ МАРКИЗ ==========
-const catGroup = new THREE.Group();
-const catMat = new THREE.MeshStandardMaterial({ color: 0xd97722, roughness: 0.9 });
-// Толстое тело
-const cBody = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.9, 1.6), catMat);
-cBody.position.y = 0.6; catGroup.add(cBody);
-const cHead = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.8, 0.8), catMat);
-cHead.position.set(0, 1.1, 0.9); catGroup.add(cHead);
-// Уши
-const earGeo = new THREE.ConeGeometry(0.2, 0.4, 4);
-const earL = new THREE.Mesh(earGeo, catMat); earL.position.set(-0.25, 1.6, 0.9); catGroup.add(earL);
-const earR = new THREE.Mesh(earGeo, catMat); earR.position.set(0.25, 1.6, 0.9); catGroup.add(earR);
-// Глаза
-const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffff00 });
-const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.1), eyeMat); eyeL.position.set(-0.2, 1.2, 1.3); catGroup.add(eyeL);
-const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.1), eyeMat); eyeR.position.set(0.2, 1.2, 1.3); catGroup.add(eyeR);
-// Хвост
-const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.2), catMat);
-tail.position.set(0, 0.8, -0.9); tail.rotation.x = -0.5; catGroup.add(tail);
-// Свет глаз
-const catGlow = new THREE.PointLight(0xff3300, 2, 6);
-catGlow.position.set(0, 1.2, 1.5); catGroup.add(catGlow);
+// Проектор (1 этаж)
+const projector = createBox(20, 2, -4, 1, 1, 1, new THREE.MeshStandardMaterial({color: 0x555555}));
+projector.userData = { type: 'projector' };
+interactables.push(projector);
 
-catGroup.position.set(10, 0, 0);
-scene.add(catGroup);
+// Красная книга (2 этаж)
+const book = createBox(-20, 6.5, -4.5, 0.5, 0.2, 0.8, new THREE.MeshStandardMaterial({color: 0xff3333, emissive: 0x330000}));
+book.userData = { type: 'book' };
+interactables.push(book);
 
-const catState = {
-    pos: new THREE.Vector3(10, 0, 0),
-    target: new THREE.Vector3(10, 0, 0),
-    mode: 'patrol', speed: 2.2, vision: 12, caught: false, timer: 0
-};
+// Электрощиток (2 этаж)
+const powerBox = createBox(0, 6.5, -4.8, 1.5, 1.5, 0.2, new THREE.MeshStandardMaterial({color: 0x888888}));
+powerBox.userData = { type: 'power' };
+interactables.push(powerBox);
 
-// ========== UI И ЛОГИКА КВЕСТОВ ==========
-const msgEl = document.getElementById('msg');
-const dangerEl = document.getElementById('danger');
-function showMsg(text, color = '#fff') {
-    msgEl.textContent = text;
-    msgEl.style.color = color;
-    msgEl.classList.add('show');
-    clearTimeout(showMsg.t);
-    showMsg.t = setTimeout(() => msgEl.classList.remove('show'), 2000);
-}
-
-let started = false;
-document.getElementById('startBtn').addEventListener('click', () => {
-    document.getElementById('start').style.display = 'none';
-    started = true;
-    canvas.requestPointerLock();
-});
-
-const quests = { board: false, book: false, electric: false };
-
-// Взаимодействие (Клавиша E)
-document.addEventListener('keydown', e => {
-    if (e.code === 'KeyE' && started) {
-        // Проверка расстояния до интерактивных объектов
-        interactables.forEach(obj => {
-            if (obj.position.distanceTo(player.pos) < 3) {
-                const type = obj.userData.interact;
-                if (type === 'board' && !quests.board) {
-                    quests.board = true;
-                    showMsg('🧽 Доска вымыта!', '#4caf50');
-                    document.getElementById('t1').classList.add('done');
-                    obj.material.color.setHex(0x112211); // Доска стала чистой
-                    checkWin();
-                } else if (type === 'book' && !quests.book) {
+// Взаимодействие
+const promptUI = document.getElementById('interaction-prompt');
+document.addEventListener('keydown', (e) => {
+    if(e.code === 'KeyE' && isPlaying) {
+        for(let obj of interactables) {
+            if(obj.parent && obj.position.distanceTo(player.pos) < 2.5) {
+                if(obj.userData.type === 'item') {
+                    obj.parent.remove(obj); // Удаляем
+                    quests.items++;
+                    updateQuests();
+                }
+                else if(obj.userData.type === 'projector' && !quests.projector) {
+                    quests.projector = true;
+                    obj.material.color.setHex(0x222222); // Выключили
+                    updateQuests();
+                }
+                else if(obj.userData.type === 'book' && !quests.book) {
                     quests.book = true;
-                    showMsg('📕 Красный учебник найден!', '#4caf50');
-                    document.getElementById('t2').classList.add('done');
                     obj.visible = false;
-                    checkWin();
-                } else if (type === 'electric' && !quests.electric) {
-                    quests.electric = true;
-                    showMsg('💡 Свет включен!', '#4caf50');
-                    document.getElementById('t3').classList.add('done');
-                    ambient.intensity = 1.2; // Делаем светлее
-                    ambient.color.setHex(0xffffff);
-                    checkWin();
+                    updateQuests();
+                }
+                else if(obj.userData.type === 'power' && !quests.power) {
+                    quests.power = true;
+                    ambientLight.intensity = 2.5; // Включили свет
+                    ambientLight.color.setHex(0xffffff);
+                    updateQuests();
                 }
             }
-        });
-
-        // Сбор предметов
-        items.forEach((it, idx) => {
-            if (!collected[idx] && it.position.distanceTo(player.pos) < 2) {
-                collected[idx] = true;
-                it.visible = false;
-                showMsg('🎒 Предмет в пенале!', '#4caf50');
-                if (collected.every(Boolean)) document.getElementById('t0').classList.add('done');
-                checkWin();
-            }
-        });
+        }
     }
 });
 
-// Добавляем доску в интерактив
-const board = createBox(-12, 2.5, 10 - 5.8, 8, 2, 0.1, new THREE.MeshStandardMaterial({color:0x1a3b1a}), false);
-board.userData = { interact: 'board' };
-interactables.push(board);
-
-
-function checkWin() {
-    if (collected.every(Boolean) && quests.board && quests.book && quests.electric) {
+// Обновление UI квестов
+function updateQuests() {
+    if(quests.items >= 4) document.getElementById('q0').classList.add('done');
+    if(quests.projector) document.getElementById('q1').classList.add('done');
+    if(quests.book) document.getElementById('q2').classList.add('done');
+    if(quests.power) document.getElementById('q3').classList.add('done');
+    
+    if(quests.items >= 4 && quests.projector && quests.book && quests.power) {
         document.exitPointerLock();
-        document.getElementById('win').style.display = 'flex';
-        catState.caught = true;
+        document.getElementById('win-screen').style.display = 'flex';
+        isPlaying = false;
     }
 }
 
-// ========== ЛОГИКА КОТА ==========
-function updateCat(dt) {
-    if (catState.caught) return;
-    const c = catState;
-    const pFloor = player.pos.y > 4 ? 2 : 1;
-    const cFloor = c.pos.y > 4 ? 2 : 1;
+// ==========================================
+// 8. КОТ МАРКИЗ
+// ==========================================
+const cat = new THREE.Group();
+const catMat = new THREE.MeshStandardMaterial({ color: 0xd97722, roughness: 0.9 });
+// Тело
+const cBody = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.9, 1.8), catMat);
+cBody.position.y = 0.6; cat.add(cBody);
+// Голова
+const cHead = new THREE.Mesh(new THREE.BoxGeometry(1, 0.9, 0.9), catMat);
+cHead.position.set(0, 1.1, 1); cat.add(cHead);
+// Уши и глаза
+const eyeMat = new THREE.MeshBasicMaterial({color: 0xffff00});
+const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.12), eyeMat); e1.position.set(-0.2, 1.2, 1.4);
+const e2 = new THREE.Mesh(new THREE.SphereGeometry(0.12), eyeMat); e2.position.set(0.2, 1.2, 1.4);
+cat.add(e1, e2);
+// Свет от глаз
+const catLight = new THREE.PointLight(0xff0000, 2, 5);
+catLight.position.set(0, 1.2, 1.5); cat.add(catLight);
+scene.add(cat);
 
-    const toPlayer = new THREE.Vector3(player.pos.x - c.pos.x, 0, player.pos.z - c.pos.z);
-    const dist = toPlayer.length();
+const catState = {
+    pos: new THREE.Vector3(10, 0, 0), target: new THREE.Vector3(10, 0, 0),
+    speed: 2.5, state: 'patrol', timer: 0
+};
 
-    if (pFloor === cFloor && dist < c.vision) {
-        c.mode = 'chase';
-    } else {
-        c.mode = 'patrol';
-    }
-
-    if (c.mode === 'chase') {
-        toPlayer.normalize();
-        c.pos.x += toPlayer.x * c.speed * dt;
-        c.pos.z += toPlayer.z * c.speed * dt;
+function updateCat(dt, time) {
+    if(!isPlaying) return;
+    
+    cat.position.copy(catState.pos);
+    
+    // Логика определения этажа (кот всегда на 1 этаже для простоты, но может подняться если игрок близко)
+    let playerFloorY = player.pos.y > 4 ? 4.5 : 0;
+    
+    // Если игрок на 1 этаже, кот его видит
+    if (player.pos.y < 4) {
+        const distToPlayer = catState.pos.distanceTo(new THREE.Vector3(player.pos.x, catState.pos.y, player.pos.z));
         
-        dangerEl.classList.add('on');
-        if (dist < 1.5) {
-            c.caught = true;
-            document.exitPointerLock();
-            showMsg('🐈 МАРКИЗ ПОЙМАЛ ТЕБЯ!', '#ff3333');
-            setTimeout(() => location.reload(), 3000);
+        // Простая проверка стен (чтобы кот не видел сквозь стены)
+        let canSee = true;
+        const dir = new THREE.Vector3().subVectors(player.pos, catState.pos).normalize();
+        // Луч от кота к игроку (упрощенно)
+        // (В реальной игре нужен Raycaster, но для оптимизации делаем по дистанции)
+        
+        if (distToPlayer < 15) {
+            catState.state = 'chase';
+        } else {
+            catState.state = 'patrol';
+        }
+        
+        if (catState.state === 'chase') {
+            const dirToPlayer = new THREE.Vector3(player.pos.x - catState.pos.x, 0, player.pos.z - catState.pos.z).normalize();
+            catState.pos.x += dirToPlayer.x * catState.speed * 1.2 * dt;
+            catState.pos.z += dirToPlayer.z * catState.speed * 1.2 * dt;
+            
+            document.getElementById('danger-vignette').style.boxShadow = 'inset 0 0 150px rgba(255,0,0,0.6)';
+            
+            if (distToPlayer < 1.5) {
+                isPlaying = false;
+                document.exitPointerLock();
+                document.getElementById('death-screen').style.display = 'flex';
+            }
+        } else {
+            document.getElementById('danger-vignette').style.boxShadow = 'inset 0 0 150px rgba(255,0,0,0)';
+            catState.timer -= dt;
+            if (catState.timer <= 0) {
+                catState.target.set(-20 + Math.random() * 40, 0, -3 + Math.random() * 6);
+                catState.timer = 4 + Math.random() * 3;
+            }
+            const dirToTarget = new THREE.Vector3(catState.target.x - catState.pos.x, 0, catState.target.z - catState.pos.z);
+            if (dirToTarget.length() > 1) {
+                dirToTarget.normalize();
+                catState.pos.x += dirToTarget.x * catState.speed * 0.5 * dt;
+                catState.pos.z += dirToTarget.z * catState.speed * 0.5 * dt;
+            }
+        }
+        
+        // Поворот кота в сторону движения
+        const lookDir = new THREE.Vector3(player.pos.x - catState.pos.x, 0, player.pos.z - catState.pos.z);
+        if (lookDir.length() > 0.1) {
+            const angle = Math.atan2(lookDir.x, lookDir.z);
+            cat.rotation.y = angle;
         }
     } else {
-        dangerEl.classList.remove('on');
-        c.timer -= dt;
-        if (c.timer <= 0) {
-            // Патруль только по коридору нужного этажа
-            const targetY = cFloor === 1 ? 0 : 4.5;
-            c.target.set(-15 + Math.random() * 30, targetY, -2 + Math.random() * 4);
-            c.timer = 3 + Math.random() * 4;
-        }
-        const dir = new THREE.Vector3(c.target.x - c.pos.x, 0, c.target.z - c.pos.z);
-        if (dir.length() > 1) {
-            dir.normalize();
-            c.pos.x += dir.x * c.speed * 0.7 * dt;
-            c.pos.z += dir.z * c.speed * 0.7 * dt;
-        }
+        // Если игрок на 2 этаже, кот теряет его и бродит внизу
+        catState.state = 'patrol';
+        document.getElementById('danger-vignette').style.boxShadow = 'inset 0 0 150px rgba(255,0,0,0)';
     }
     
-    c.pos.x = Math.max(-19, Math.min(19, c.pos.x));
-    c.pos.z = Math.max(-3, Math.min(3, c.pos.z)); // Кот не заходит в комнаты (упрощение)
-    
-    catGroup.position.copy(c.pos);
-    catGroup.position.y = Math.abs(Math.sin(performance.now() * 0.005)) * 0.1;
+    catState.pos.x = Math.max(-22, Math.min(22, catState.pos.x));
+    catState.pos.z = Math.max(-3, Math.min(3, catState.pos.z));
 }
 
-// ========== СНЕГ ==========
-function updateSnow() {
-    const pos = snowGeo.attributes.position.array;
-    for (let i = 0; i < snowCount; i++) {
-        pos[i*3+1] -= snowVel[i].y;
-        pos[i*3] += snowVel[i].x;
-        if (pos[i*3+1] < 0) {
-            pos[i*3+1] = 25;
-            pos[i*3] = -50 + Math.random() * 100;
-            pos[i*3+2] = -50 + Math.random() * 45; // Всегда на улице
-        }
-    }
-    snowGeo.attributes.position.needsUpdate = true;
-}
-
-// ========== ЦИКЛ ==========
-let last = performance.now();
+// ==========================================
+// 9. ГЛАВНЫЙ ЦИКЛ
+// ==========================================
+let lastTime = performance.now();
 let time = 0;
-function loop(now) {
-    requestAnimationFrame(loop);
-    const dt = Math.min((now - last) / 1000, 0.1);
-    last = now;
+
+function animate() {
+    requestAnimationFrame(animate);
+    const now = performance.now();
+    const dt = Math.min((now - lastTime) / 1000, 0.1);
+    lastTime = now;
     time += dt;
 
-    if (started) {
-        updatePlayer(dt);
-        updateCat(dt);
-        updateSnow();
+    if (isPlaying) {
+        updatePhysics(dt);
+        updateCat(dt, time);
+        
+        // Анимация снега
+        const pos = snowGeo.attributes.position.array;
+        for (let i = 0; i < snowCount; i++) {
+            pos[i*3+1] -= snowVel[i].y;
+            pos[i*3] += snowVel[i].x;
+            if (pos[i*3+1] < 0) {
+                pos[i*3+1] = 25;
+                pos[i*3] = -50 + Math.random() * 100;
+            }
+        }
+        snowGeo.attributes.position.needsUpdate = true;
         
         // Анимация предметов
-        items.forEach((it, i) => {
-            if (!collected[i]) {
-                it.rotation.y += dt * 2;
-                it.position.y = it.userData.baseY + Math.sin(time * 3 + it.userData.t) * 0.2;
+        interactables.forEach(obj => {
+            if (obj.userData.type === 'item' && obj.parent) {
+                obj.rotation.y += dt * 2;
+                obj.position.y = obj.userData.baseY + Math.sin(time * 3) * 0.2;
             }
         });
+
+        // Проверка интерактивных объектов
+        let nearInteractable = false;
+        for(let obj of interactables) {
+            if(obj.parent && obj.position.distanceTo(player.pos) < 2.5) {
+                nearInteractable = true;
+                break;
+            }
+        }
+        promptUI.style.display = nearInteractable ? 'block' : 'none';
+        
+        // Обновление UI
+        document.getElementById('floor-display').textContent = `Этаж: ${player.pos.y > 4 ? 2 : 1}`;
     }
 
+    // Камера
     camera.position.copy(player.pos);
-    const dir = new THREE.Vector3(
+    const lookDir = new THREE.Vector3(
         -Math.sin(player.yaw) * Math.cos(player.pitch),
         Math.sin(player.pitch),
         -Math.cos(player.yaw) * Math.cos(player.pitch)
     );
-    camera.lookAt(player.pos.clone().add(dir));
+    camera.lookAt(player.pos.clone().add(lookDir));
 
     renderer.render(scene, camera);
 }
@@ -684,7 +683,7 @@ window.addEventListener('resize', () => {
     renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-requestAnimationFrame(loop);
+animate();
 </script>
 </body>
 </html>
