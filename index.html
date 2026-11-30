@@ -86,12 +86,16 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(window.devicePixelRatio);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; // Делает свет реалистичнее
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.2;
 document.body.appendChild(renderer.domElement);
 
+// ВАЖНО: Массив интерактивных объектов объявляем в самом начале!
+const interactables = [];
+const colliders = [];
+
 // ==========================================
-// 2. ГЕНЕРАТОР ТЕКСТУР (ВЫСОКОЕ КАЧЕСТВО)
+// 2. ГЕНЕРАТОР ТЕКСТУР
 // ==========================================
 function createCanvasTexture(width, height, drawFunc, repeatX = 1, repeatY = 1) {
     const canvas = document.createElement('canvas');
@@ -107,95 +111,39 @@ function createCanvasTexture(width, height, drawFunc, repeatX = 1, repeatY = 1) 
     return texture;
 }
 
-// Текстура пола (Линолеум с бликами и царапинами)
 const floorTex = createCanvasTexture(512, 512, (ctx, w, h) => {
-    ctx.fillStyle = '#4a4d54';
-    ctx.fillRect(0, 0, w, h);
-    // Плитка
-    ctx.strokeStyle = '#333';
-    ctx.lineWidth = 4;
+    ctx.fillStyle = '#4a4d54'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#333'; ctx.lineWidth = 4;
     for(let i=0; i<=w; i+=128) {
         ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, h); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(w, i); ctx.stroke();
     }
-    // Шум и грязь
-    for(let i=0; i<5000; i++) {
-        ctx.fillStyle = `rgba(0,0,0,${Math.random()*0.1})`;
-        ctx.fillRect(Math.random()*w, Math.random()*h, Math.random()*4, Math.random()*4);
-    }
-    // Блики
-    const grad = ctx.createLinearGradient(0,0,w,h);
-    grad.addColorStop(0, 'rgba(255,255,255,0.05)');
-    grad.addColorStop(0.5, 'rgba(255,255,255,0)');
-    grad.addColorStop(1, 'rgba(255,255,255,0.05)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0,0,w,h);
+    for(let i=0; i<5000; i++) { ctx.fillStyle = `rgba(0,0,0,${Math.random()*0.1})`; ctx.fillRect(Math.random()*w, Math.random()*h, Math.random()*4, Math.random()*4); }
+    const grad = ctx.createLinearGradient(0,0,w,h); grad.addColorStop(0, 'rgba(255,255,255,0.05)'); grad.addColorStop(0.5, 'rgba(255,255,255,0)'); grad.addColorStop(1, 'rgba(255,255,255,0.05)'); ctx.fillStyle = grad; ctx.fillRect(0,0,w,h);
 }, 10, 2);
 
-// Текстура стен (Обои сверху, панели снизу, бордюр)
 const wallTex = createCanvasTexture(512, 512, (ctx, w, h) => {
-    // Верхняя часть (Обои)
-    ctx.fillStyle = '#a4b0bc';
-    ctx.fillRect(0, 0, w, h * 0.7);
-    // Узор на обоях
+    ctx.fillStyle = '#a4b0bc'; ctx.fillRect(0, 0, w, h * 0.7);
     ctx.fillStyle = 'rgba(255,255,255,0.2)';
-    for(let i=0; i<w; i+=32) {
-        for(let j=0; j<h*0.7; j+=32) {
-            ctx.beginPath();
-            ctx.arc(i+16, j+16, 4, 0, Math.PI*2);
-            ctx.fill();
-        }
-    }
-    // Нижняя часть (Панели)
-    ctx.fillStyle = '#3e505e';
-    ctx.fillRect(0, h * 0.7, w, h * 0.3);
-    // Бордюр
-    ctx.fillStyle = '#2c3a45';
-    ctx.fillRect(0, h * 0.7 - 10, w, 10);
-    // Шум
-    for(let i=0; i<2000; i++) {
-        ctx.fillStyle = `rgba(0,0,0,${Math.random()*0.05})`;
-        ctx.fillRect(Math.random()*w, Math.random()*h, Math.random()*2, Math.random()*2);
-    }
+    for(let i=0; i<w; i+=32) { for(let j=0; j<h*0.7; j+=32) { ctx.beginPath(); ctx.arc(i+16, j+16, 4, 0, Math.PI*2); ctx.fill(); } }
+    ctx.fillStyle = '#3e505e'; ctx.fillRect(0, h * 0.7, w, h * 0.3);
+    ctx.fillStyle = '#2c3a45'; ctx.fillRect(0, h * 0.7 - 10, w, 10);
+    for(let i=0; i<2000; i++) { ctx.fillStyle = `rgba(0,0,0,${Math.random()*0.05})`; ctx.fillRect(Math.random()*w, Math.random()*h, Math.random()*2, Math.random()*2); }
 }, 5, 1);
 
-// Текстура потолка (Армстронг)
 const ceilTex = createCanvasTexture(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#d0d0d0';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#a0a0a0';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(0, 0, w, h);
-    // Текстура плитки
-    for(let i=0; i<500; i++) {
-        ctx.fillStyle = `rgba(0,0,0,${Math.random()*0.1})`;
-        ctx.fillRect(Math.random()*w, Math.random()*h, 2, 2);
-    }
+    ctx.fillStyle = '#d0d0d0'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#a0a0a0'; ctx.lineWidth = 4; ctx.strokeRect(0, 0, w, h);
+    for(let i=0; i<500; i++) { ctx.fillStyle = `rgba(0,0,0,${Math.random()*0.1})`; ctx.fillRect(Math.random()*w, Math.random()*h, 2, 2); }
 }, 10, 2);
 
-// Текстура деревянной двери
 const doorTex = createCanvasTexture(256, 512, (ctx, w, h) => {
-    ctx.fillStyle = '#6b4c30';
-    ctx.fillRect(0, 0, w, h);
-    // Деревянные волокна
-    for(let i=0; i<200; i++) {
-        ctx.strokeStyle = `rgba(0,0,0,${Math.random()*0.2})`;
-        ctx.beginPath();
-        ctx.moveTo(Math.random()*w, 0);
-        ctx.lineTo(Math.random()*w, h);
-        ctx.stroke();
-    }
-    // Филенки (панели)
-    ctx.fillStyle = '#5a3d26';
-    ctx.fillRect(30, 30, w-60, 200);
-    ctx.fillRect(30, 260, w-60, 220);
-    ctx.strokeStyle = '#3a2515';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(30, 30, w-60, 200);
-    ctx.strokeRect(30, 260, w-60, 220);
+    ctx.fillStyle = '#6b4c30'; ctx.fillRect(0, 0, w, h);
+    for(let i=0; i<200; i++) { ctx.strokeStyle = `rgba(0,0,0,${Math.random()*0.2})`; ctx.beginPath(); ctx.moveTo(Math.random()*w, 0); ctx.lineTo(Math.random()*w, h); ctx.stroke(); }
+    ctx.fillStyle = '#5a3d26'; ctx.fillRect(30, 30, w-60, 200); ctx.fillRect(30, 260, w-60, 220);
+    ctx.strokeStyle = '#3a2515'; ctx.lineWidth = 6; ctx.strokeRect(30, 30, w-60, 200); ctx.strokeRect(30, 260, w-60, 220);
 });
 
-// Материалы
 const matWall = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.8, metalness: 0.1 });
 const matFloor = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.4, metalness: 0.2 });
 const matCeil = new THREE.MeshStandardMaterial({ map: ceilTex, roughness: 0.9 });
@@ -226,7 +174,6 @@ scene.add(moonLight);
 // ==========================================
 const schoolGroup = new THREE.Group();
 scene.add(schoolGroup);
-const colliders = [];
 
 function createBox(x, y, z, w, h, d, mat, collide = true) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -243,25 +190,17 @@ function createBox(x, y, z, w, h, d, mat, collide = true) {
     return mesh;
 }
 
-// Полы и потолки
 createBox(0, -0.1, 0, 50, 0.2, 10, matFloor, false);
 createBox(0, 4.4, 0, 50, 0.2, 10, matCeil, false);
 createBox(0, 4.4, 0, 50, 0.2, 10, matFloor, false);
 createBox(0, 8.9, 0, 50, 0.2, 10, matCeil, false);
 
-// Стены
 function buildOuterWall(yOffset) {
-    // Основная стена
     createBox(0, yOffset + 2.2, -5, 50, 4.4, 0.3, matWall);
-    // Вырезаем окна (просто накладываем стекло и рамы поверх)
     for (let i = -20; i <= 20; i += 8) {
-        // Окно
         createBox(i, yOffset + 2.2, -4.8, 7, 2.4, 0.1, matGlass, false);
-        // Подоконник
         createBox(i, yOffset + 1.1, -4.6, 7.2, 0.2, 0.8, matWall, false);
-        // Рама
         createBox(i, yOffset + 2.2, -4.75, 7.2, 2.6, 0.1, matWood, false);
-        // Шторы
         createBox(i - 3.2, yOffset + 2.2, -4.6, 1.5, 2.6, 0.1, new THREE.MeshStandardMaterial({color:0x556677, transparent:true, opacity:0.8}), false);
         createBox(i + 3.2, yOffset + 2.2, -4.6, 1.5, 2.6, 0.1, new THREE.MeshStandardMaterial({color:0x556677, transparent:true, opacity:0.8}), false);
     }
@@ -269,29 +208,24 @@ function buildOuterWall(yOffset) {
 buildOuterWall(0);
 buildOuterWall(4.5);
 
-// Внутренняя стена
 createBox(0, 2.2, 5, 50, 4.4, 0.3, matWall);
 createBox(0, 6.7, 5, 50, 4.4, 0.3, matWall);
-
-// Торцевые стены
 createBox(-25, 2.2, 0, 0.3, 4.4, 10, matWall);
 createBox(25, 2.2, 0, 0.3, 4.4, 10, matWall);
 createBox(-25, 6.7, 0, 0.3, 4.4, 10, matWall);
 createBox(25, 6.7, 0, 0.3, 4.4, 10, matWall);
 
-// === ДВЕРИ (ТЕПЕРЬ ОТКРЫВАЮТСЯ) ===
+// Двери
 const doors = [];
 function createDoor(x, y, z) {
     const group = new THREE.Group();
     group.position.set(x, y + 1.1, z);
     
-    // Сама дверь (смещена от центра, чтобы шарнир был с краю)
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.2, 0.1), matDoor);
-    mesh.position.x = 0.9; // Сдвиг вправо
+    mesh.position.x = 0.9;
     mesh.castShadow = true;
     group.add(mesh);
     
-    // Ручка
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.2), new THREE.MeshStandardMaterial({color:0xffcc00}));
     handle.rotation.x = Math.PI/2;
     handle.position.set(1.6, 0, 0.1);
@@ -300,36 +234,32 @@ function createDoor(x, y, z) {
     group.userData = { isOpen: false, targetAngle: 0, type: 'door' };
     schoolGroup.add(group);
     doors.push(group);
-    interactables.push(group);
+    interactables.push(group); // Теперь это работает, так как interactables объявлена выше
     
-    // Табличка
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.4), new THREE.MeshBasicMaterial({ map: createCanvasTexture(128, 64, (ctx,w,h)=>{
         ctx.fillStyle='#fff'; ctx.fillRect(0,0,w,h); ctx.fillStyle='#000'; ctx.font='bold 40px Arial'; ctx.textAlign='center'; ctx.fillText('Каб.', w/2, h/2+15);
     })}));
     sign.position.set(0, 1.3, -0.05);
     group.add(sign);
 }
-// Расставляем двери
 for (let y = 0; y <= 4.5; y += 4.5) {
     for (let x = -20; x <= 20; x += 8) {
         createDoor(x, y, 4.8);
     }
 }
 
-// === ЛЕСТНИЦА ===
+// Лестница
 function buildStairs() {
     const startX = 20;
     for (let i = 0; i < 10; i++) {
         const sx = startX - i * 1.5;
         const sy = i * 0.45;
-        // Ступени больше не имеют коллизии, чтобы не застрять
         createBox(sx, sy, 0, 1.6, 0.45, 4, matStairs, false);
     }
     createBox(7, 4.4, 0, 4, 0.2, 10, matFloor, false);
 }
 buildStairs();
 
-// Освещение в коридоре
 for (let x = -20; x <= 20; x += 10) {
     const light = new THREE.PointLight(0xaaccff, 1.5, 15, 2);
     light.position.set(x, 4, 0);
@@ -338,12 +268,11 @@ for (let x = -20; x <= 20; x += 10) {
 }
 
 // ==========================================
-// 5. УЛИЦА
+// 5. УЛИЦА И СНЕГ
 // ==========================================
 const outsideGroup = new THREE.Group();
 scene.add(outsideGroup);
 
-// Панельки
 for (let i = 0; i < 20; i++) {
     const w = 8 + Math.random() * 6;
     const h = 20 + Math.random() * 25;
@@ -364,7 +293,6 @@ for (let i = 0; i < 20; i++) {
     }
 }
 
-// Снег
 const snowGeo = new THREE.BufferGeometry();
 const snowCount = 2000;
 const snowPos = new Float32Array(snowCount * 3);
@@ -378,7 +306,7 @@ const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xfffff
 scene.add(snow);
 
 // ==========================================
-// 6. ИГРОК И ФИЗИКА
+// 6. ИГРОК И УПРАВЛЕНИЕ
 // ==========================================
 const player = {
     pos: new THREE.Vector3(-20, 1.7, 0),
@@ -391,6 +319,8 @@ document.addEventListener('keydown', (e) => { keys[e.code] = true; });
 document.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
 let isPlaying = false;
+
+// Кнопка старта
 document.getElementById('btn-start').addEventListener('click', () => {
     document.getElementById('start-screen').style.display = 'none';
     isPlaying = true;
@@ -416,17 +346,14 @@ function updatePhysics(dt) {
     if (move.lengthSq() > 0) move.normalize();
     const sp = player.speed * (keys['ShiftLeft'] ? 1.6 : 1) * dt;
 
-    // === ФИЗИКА ЛЕСТНИЦЫ (ИСПРАВЛЕНО) ===
-    let floorY = 1.7; // 1 этаж
+    let floorY = 1.7;
     if (player.pos.x > 6 && player.pos.x < 20) {
-        // Плавный подъем: от 1.7 до 6.2
-        const progress = (20 - player.pos.x) / 14; // 14 - длина лестницы
+        const progress = (20 - player.pos.x) / 14;
         floorY = 1.7 + progress * 4.5;
     } else if (player.pos.x <= 6) {
-        floorY = 6.2; // 2 этаж
+        floorY = 6.2;
     }
 
-    // Гравитация
     player.velocityY -= 9.8 * dt;
     player.pos.y += player.velocityY * dt;
     if (player.pos.y <= floorY) {
@@ -434,34 +361,25 @@ function updatePhysics(dt) {
         player.velocityY = 0;
     }
 
-    // Коллизии стен
     const r = player.radius;
     let nextX = player.pos.x + move.x * sp;
     let nextZ = player.pos.z + move.z * sp;
     let colX = false, colZ = false;
     
     for (let box of colliders) {
-        if (nextX + r > box.min.x && nextX - r < box.max.x &&
-            player.pos.z + r > box.min.z && player.pos.z - r < box.max.z &&
-            player.pos.y + 1 > box.min.y && player.pos.y - 1 < box.max.y) colX = true;
-        
-        if (player.pos.x + r > box.min.x && player.pos.x - r < box.max.x &&
-            nextZ + r > box.min.z && nextZ - r < box.max.z &&
-            player.pos.y + 1 > box.min.y && player.pos.y - 1 < box.max.y) colZ = true;
+        if (nextX + r > box.min.x && nextX - r < box.max.x && player.pos.z + r > box.min.z && player.pos.z - r < box.max.z && player.pos.y + 1 > box.min.y && player.pos.y - 1 < box.max.y) colX = true;
+        if (player.pos.x + r > box.min.x && player.pos.x - r < box.max.x && nextZ + r > box.min.z && nextZ - r < box.max.z && player.pos.y + 1 > box.min.y && player.pos.y - 1 < box.max.y) colZ = true;
     }
     
     if (!colX) player.pos.x = nextX;
     if (!colZ) player.pos.z = nextZ;
-
-    // Ограничитель
     player.pos.x = Math.max(-24, Math.min(24, player.pos.x));
     player.pos.z = Math.max(-4, Math.min(4.5, player.pos.z));
 }
 
 // ==========================================
-// 7. КВЕСТЫ И ВЗАИМОДЕЙСТВИЕ
+// 7. КВЕСТЫ
 // ==========================================
-const interactables = [];
 const quests = { items: 0, projector: false, book: false, power: false };
 
 function createQuestItem(type, x, z, y) {
@@ -518,7 +436,6 @@ document.addEventListener('keydown', (e) => {
                     ambientLight.color.setHex(0xffffff);
                     updateQuests();
                 } else if (obj.userData.type === 'door') {
-                    // Открытие двери
                     obj.userData.isOpen = !obj.userData.isOpen;
                     obj.userData.targetAngle = obj.userData.isOpen ? Math.PI / 2 : 0;
                 }
@@ -568,7 +485,6 @@ function animate() {
     if (isPlaying) {
         updatePhysics(dt);
 
-        // Анимация дверей
         doors.forEach(door => {
             if (door.userData.isOpen !== undefined) {
                 const target = door.userData.targetAngle;
@@ -576,7 +492,6 @@ function animate() {
             }
         });
 
-        // Кот
         cat.position.copy(catState.pos);
         if (player.pos.y < 4) {
             const dist = catState.pos.distanceTo(new THREE.Vector3(player.pos.x, 0, player.pos.z));
@@ -614,13 +529,13 @@ function animate() {
         catState.pos.x = Math.max(-22, Math.min(22, catState.pos.x));
         catState.pos.z = Math.max(-3, Math.min(3, catState.pos.z));
 
-        // Снег и предметы
         const pos = snowGeo.attributes.position.array;
         for (let i = 0; i < snowCount; i++) {
             pos[i * 3 + 1] -= 0.05;
             if (pos[i * 3 + 1] < 0) pos[i * 3 + 1] = 25;
         }
         snowGeo.attributes.position.needsUpdate = true;
+        
         interactables.forEach(obj => {
             if (obj.userData.type === 'item' && obj.parent) {
                 obj.rotation.y += dt * 2;
@@ -628,7 +543,6 @@ function animate() {
             }
         });
 
-        // UI
         let near = false;
         interactables.forEach(obj => { if (obj.position.distanceTo(player.pos) < 2.5) near = true; });
         promptUI.style.display = near ? 'block' : 'none';
