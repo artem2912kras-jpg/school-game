@@ -3,12 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Ночная школа: Атмосфера и Детали</title>
+    <title>Ночная школа: 3 этажа (Исправленная версия)</title>
     <style>
         body { margin: 0; overflow: hidden; background-color: #04060a; font-family: 'Segoe UI', sans-serif; color: #fff; user-select: none; }
         canvas { display: block; }
         #ui { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
         
+        /* Меню задач */
         #quests { position: absolute; top: 20px; left: 20px; background: rgba(10, 16, 26, 0.9); padding: 15px 20px; border-radius: 8px; border-left: 4px solid #4a90e2; box-shadow: 0 4px 15px rgba(0,0,0,0.8); max-width: 320px; backdrop-filter: blur(5px); }
         #quests h3 { margin: 0 0 10px 0; color: #4a90e2; font-size: 16px; text-transform: uppercase; }
         .quest-item { color: #a0aab5; margin-bottom: 6px; font-size: 14px; transition: 0.3s; position: relative; padding-left: 15px; }
@@ -16,14 +17,17 @@
         .quest-item.done { color: #5cb85c; text-decoration: line-through; opacity: 0.6; }
         .quest-item.done::before { content: '✔'; color: #5cb85c; }
         
+        /* Прицел и подсказки */
         #crosshair { position: absolute; top: 50%; left: 50%; width: 6px; height: 6px; background: #fff; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 5px #fff; mix-blend-mode: difference; }
         #prompt { position: absolute; top: 60%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.85); padding: 10px 20px; border-radius: 5px; border: 1px solid #4a90e2; font-size: 16px; display: none; text-align: center; }
         #prompt span { color: #4a90e2; font-weight: bold; padding: 2px 8px; background: #222; border-radius: 3px; border: 1px solid #555; }
         
+        /* Статус */
         #status { position: absolute; bottom: 20px; right: 20px; background: rgba(10, 16, 26, 0.9); padding: 10px 20px; border-radius: 8px; border: 1px solid #333; font-size: 16px; backdrop-filter: blur(5px); display: flex; gap: 15px; }
         #location-name { color: #fff; font-weight: bold; }
         #floor-indicator { color: #4a90e2; font-weight: bold; background: #1a2633; padding: 2px 10px; border-radius: 4px; }
         
+        /* Экраны */
         #start-screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 200; text-align: center; backdrop-filter: blur(10px); background: #060910; }
         #death-screen, #win-screen { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 200; text-align: center; backdrop-filter: blur(10px); }
         #death-screen { background: rgba(120, 0, 0, 0.85); }
@@ -116,12 +120,14 @@ document.body.appendChild(renderer.domElement);
 const ambient = new THREE.AmbientLight(0x1a2b4c, 0.5);
 scene.add(ambient);
 
+// Фонарик
 const flashLight = new THREE.SpotLight(0xffeedd, 3.5, 25, Math.PI / 4, 0.5, 1);
 flashLight.position.set(0, 0, 0);
 camera.add(flashLight);
 flashLight.target.position.set(0, 0, -1);
 camera.add(flashLight.target);
 
+// Лунный свет снаружи
 const moonLight = new THREE.DirectionalLight(0x8899cc, 0.6);
 moonLight.position.set(-30, 50, -40); moonLight.castShadow = true;
 scene.add(moonLight);
@@ -138,52 +144,30 @@ function createTexture(w, h, drawFn, repX = 1, repY = 1) {
     return tex;
 }
 
-// Блестящий паркет
+// Блестящий паркет (Темный!)
 const texFloor = createTexture(1024, 1024, (ctx, w, h) => {
-    ctx.fillStyle = '#3b2b1a'; ctx.fillRect(0,0,w,h);
-    for(let i=0; i<10000; i++) { ctx.fillStyle = `rgba(${Math.random()*50+20},${Math.random()*30+10},${Math.random()*10},0.1)`; ctx.fillRect(Math.random()*w, Math.random()*h, 10, 2); }
-    for(let i=0; i<=w; i+=128) { ctx.fillStyle = '#1a120a'; ctx.fillRect(i, 0, 6, h); }
-    for(let i=0; i<=h; i+=512) { ctx.fillStyle = '#1a120a'; ctx.fillRect(0, i, w, 4); }
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, 'rgba(255,255,255,0.1)'); grad.addColorStop(0.5, 'rgba(0,0,0,0)'); grad.addColorStop(1, 'rgba(255,255,255,0.05)');
-    ctx.fillStyle = grad; ctx.fillRect(0,0,w,h);
+    ctx.fillStyle = '#2b1a10'; ctx.fillRect(0,0,w,h); // Очень темный
+    for(let i=0; i<10000; i++) { ctx.fillStyle = `rgba(${Math.random()*30+10},${Math.random()*20+10},${Math.random()*10},0.1)`; ctx.fillRect(Math.random()*w, Math.random()*h, 10, 2); }
+    for(let i=0; i<=w; i+=128) { ctx.fillStyle = '#110a05'; ctx.fillRect(i, 0, 6, h); }
+    for(let i=0; i<=h; i+=512) { ctx.fillStyle = '#110a05'; ctx.fillRect(0, i, w, 4); }
 }, 15, 2);
 
-// Стены
+// Стены (Светло-голубые сверху, темные снизу)
 const texWall = createTexture(1024, 1024, (ctx, w, h) => {
     ctx.fillStyle = '#9cb3c2'; ctx.fillRect(0,0,w,h*0.7);
-    for(let i=0; i<2000; i++) { ctx.fillStyle = `rgba(255,255,255,${Math.random()*0.1})`; ctx.fillRect(Math.random()*w, Math.random()*h*0.7, 20, 20); }
     ctx.fillStyle = '#3a4e5e'; ctx.fillRect(0, h*0.7, w, h*0.3);
     ctx.fillStyle = '#1a2b38'; ctx.fillRect(0, h*0.7 - 15, w, 15);
     ctx.fillStyle = '#111'; ctx.fillRect(0, h - 20, w, 20);
 }, 4, 1);
 
-// Окно
-const texWindow = createTexture(512, 512, (ctx, w, h) => {
-    ctx.fillStyle = 'rgba(80, 120, 160, 0.2)'; ctx.fillRect(0,0,w,h);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)'; ctx.lineWidth = 3;
-    for(let i=0; i<15; i++) {
-        const x = Math.random()*w, y = Math.random()*h, r = 10 + Math.random()*20;
-        for(let j=0; j<6; j++) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(j*Math.PI/3)*r, y + Math.sin(j*Math.PI/3)*r); ctx.stroke(); }
-    }
-});
-
-// Табличка с номером кабинета
-const texSign = createTexture(256, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#fff'; ctx.fillRect(0,0,w,h);
-    ctx.fillStyle = '#000'; ctx.font = 'bold 60px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('Каб. 24', w/2, h/2);
-});
-
-const matFloor = new THREE.MeshStandardMaterial({ map: texFloor, roughness: 0.15, metalness: 0.8 });
+const matFloor = new THREE.MeshStandardMaterial({ map: texFloor, roughness: 0.3, metalness: 0.6 }); // Темный и блестящий
 const matWall = new THREE.MeshStandardMaterial({ map: texWall, roughness: 0.9 });
-const matWindow = new THREE.MeshStandardMaterial({ map: texWindow, transparent: true, opacity: 0.6, roughness: 0.1, metalness: 0.5 });
 const matWood = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.7 });
 const matMetal = new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.3, metalness: 0.8 });
-const matSign = new THREE.MeshStandardMaterial({ map: texSign, roughness: 0.5 });
+const matGlass = new THREE.MeshStandardMaterial({ color: 0x88bbdd, transparent: true, opacity: 0.2, roughness: 0.1, metalness: 0.5 });
 
 // ==========================================
-// 4. АРХИТЕКТУРА
+// 4. АРХИТЕКТУРА (БОЛЬШАЯ ШКОЛА)
 // ==========================================
 const worldGroup = new THREE.Group(); scene.add(worldGroup);
 const colliders = []; 
@@ -203,136 +187,148 @@ function createBox(x, y, z, w, h, d, mat, collide = true) {
 
 const FLOOR_H = 4.5;
 
-// Коридоры
-function buildCorridor(level) {
-    const yBase = level * FLOOR_H;
-    createBox(0, yBase - 0.1, 0, 50, 0.2, 8, matFloor, true); 
-    createBox(0, yBase + FLOOR_H, 0, 50, 0.2, 8, matWall, false); 
-    createBox(0, yBase + FLOOR_H/2, 4, 50, FLOOR_H, 0.3, matWall, true); 
-    
-    // Стена с окнами
-    for(let i=-24; i<=24; i+=6) {
-        createBox(i, yBase + FLOOR_H/2, -4, 2, FLOOR_H, 0.3, matWall, true);
-        createBox(i+2, yBase + 2.2, -4, 4, 2.4, 0.1, matWindow, false);
-        createBox(i+2, yBase + 1, -3.6, 4.2, 0.2, 0.8, matWall, false);
+// --- 1 ЭТАЖ: Холл, Спортзал, Столовая, Раздевалка ---
+// Полы
+createBox(0, -0.1, 0, 30, 0.2, 16, matFloor, true); // Холл
+createBox(-28, -0.1, 0, 26, 0.2, 16, matWood, true); // Спортзал (дерево)
+createBox(28, -0.1, 0, 26, 0.2, 16, matFloor, true); // Столовая
+createBox(-28, -0.1, 16, 26, 0.2, 10, matFloor, true); // Раздевалка
+
+// Потолки
+createBox(0, FLOOR_H, 0, 30, 0.2, 16, matWall, false);
+createBox(-28, FLOOR_H, 0, 26, 0.2, 16, matWall, false);
+createBox(28, FLOOR_H, 0, 26, 0.2, 16, matWall, false);
+createBox(-28, FLOOR_H, 16, 26, 0.2, 10, matWall, false);
+
+// Стены Холла с окнами
+function buildWindowWall(x, y, z, rotY) {
+    // Нижняя часть
+    const w1 = createBox(x, y+0.5, z, 30, 1, 0.3, matWall, true); w1.rotation.y = rotY;
+    // Верхняя часть
+    const w2 = createBox(x, y+3.9, z, 30, 1, 0.3, matWall, true); w2.rotation.y = rotY;
+    // Простенки и окна
+    for(let i=-12; i<=12; i+=6) {
+        const p = createBox(x + (rotY===0? i : 0), y+2.2, z + (rotY===0? 0 : i), 2, 2.4, 0.3, matWall, true); p.rotation.y = rotY;
+        const win = createBox(x + (rotY===0? i+2 : 0), y+2.2, z + (rotY===0? 0 : i+2), 4, 2.4, 0.1, matGlass, false); win.rotation.y = rotY;
     }
+}
+buildWindowWall(-15, 0, 0, Math.PI/2); 
+buildWindowWall(15, 0, 0, Math.PI/2);
+createBox(0, 2.25, -8, 30, 4.5, 0.3, matWall, true);
+createBox(0, 2.25, 8, 30, 4.5, 0.3, matWall, true);
+
+// Стены Спортзала
+createBox(-41, 2.25, 0, 0.3, 4.5, 16, matWall, true);
+createBox(-15, 2.25, 0, 0.3, 4.5, 16, matWall, true);
+createBox(-28, 2.25, -8, 26, 4.5, 0.3, matWall, true);
+createBox(-28, 2.25, 8, 26, 4.5, 0.3, matWall, true);
+
+// Стены Столовой
+createBox(41, 2.25, 0, 0.3, 4.5, 16, matWall, true);
+createBox(15, 2.25, 0, 0.3, 4.5, 16, matWall, true);
+createBox(28, 2.25, -8, 26, 4.5, 0.3, matWall, true);
+createBox(28, 2.25, 8, 26, 4.5, 0.3, matWall, true);
+
+// --- ЛЕСТНИЦА (Соединяет 1, 2 и 3 этажи) ---
+function buildStairs() {
+    // 1 -> 2 (Справа)
+    for(let i=0; i<10; i++) { createBox(22 - i*1.2, i*0.45, 0, 1.2, 0.45, 6, matMetal, false); }
+    createBox(10, 4.4, 0, 4, 0.2, 8, matFloor, true); // Площадка 2 этажа
+
+    // 2 -> 3 (Слева)
+    for(let i=0; i<10; i++) { createBox(-22 + i*1.2, 4.5 + i*0.45, 0, 1.2, 0.45, 6, matMetal, false); }
+    createBox(-10, 8.9, 0, 4, 0.2, 8, matFloor, true); // Площадка 3 этажа
+}
+buildStairs();
+
+// --- 2 И 3 ЭТАЖИ (Коридоры) ---
+function buildFloor(level) {
+    const yBase = level * FLOOR_H;
+    createBox(0, yBase - 0.1, 0, 50, 0.2, 8, matFloor, true); // Пол
+    createBox(0, yBase + FLOOR_H, 0, 50, 0.2, 8, matWall, false); 
+    createBox(0, yBase + FLOOR_H/2, -4, 50, FLOOR_H, 0.3, matWall, true); 
+    createBox(0, yBase + FLOOR_H/2, 4, 50, FLOOR_H, 0.3, matWall, true); 
     createBox(-25, yBase + FLOOR_H/2, 0, 0.3, FLOOR_H, 8, matWall, true);
     createBox(25, yBase + FLOOR_H/2, 0, 0.3, FLOOR_H, 8, matWall, true);
-
-    // Висящие лампы
+    
+    // Двери и лампы
     for(let i=-20; i<=20; i+=10) {
-        createBox(i, yBase + FLOOR_H - 1.5, 0, 0.05, 3, 0.05, matMetal, false);
+        createBox(i, yBase + 1.1, 3.8, 1.8, 2.2, 0.1, matWood, false); // Дверь
+        createBox(i, yBase + FLOOR_H - 1.5, 0, 0.05, 3, 0.05, matMetal, false); // Провод
         const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 16), new THREE.MeshBasicMaterial({color:0xfff0dd}));
         bulb.position.set(i, yBase + FLOOR_H - 3, 0); worldGroup.add(bulb);
         const light = new THREE.PointLight(0xfff0dd, 1.5, 12);
         light.position.set(i, yBase + FLOOR_H - 3, 0); scene.add(light);
     }
-    
-    // Двери с табличками
-    for(let i=-20; i<=20; i+=10) {
-        createBox(i, yBase + 1.1, 3.8, 1.8, 2.2, 0.1, matWood, false); // Дверь
-        createBox(i, yBase + 2.5, 3.8, 1, 0.5, 0.1, matSign, false); // Табличка
-    }
 }
-buildCorridor(1); 
-buildCorridor(2); 
+buildFloor(1); // 2 этаж
+buildFloor(2); // 3 этаж
 
-// 1 этаж (Холл, Спортзал, Столовая, Раздевалка)
-createBox(0, -0.1, 0, 30, 0.2, 16, matFloor, true); // Холл
-createBox(0, FLOOR_H, 0, 30, 0.2, 16, matWall, false);
-createBox(0, FLOOR_H/2, -8, 30, FLOOR_H, 0.3, matWall, true); 
-createBox(0, FLOOR_H/2, 8, 30, FLOOR_H, 0.3, matWall, true); 
-createBox(-15, FLOOR_H/2, 0, 0.3, FLOOR_H, 16, matWall, true); 
-createBox(15, FLOOR_H/2, 0, 0.3, FLOOR_H, 16, matWall, true); 
-
+// --- ДЕТАЛИ (Мячи, Еда, Инвентарь) ---
 // Спортзал
-createBox(-28, -0.1, 0, 26, 0.2, 16, matWood, true);
-createBox(-28, FLOOR_H, 0, 26, 0.2, 16, matWall, false);
-createBox(-41, FLOOR_H/2, 0, 0.3, FLOOR_H, 16, matWall, true);
-createBox(-28, FLOOR_H/2, -8, 26, FLOOR_H, 0.3, matWall, true);
-createBox(-28, FLOOR_H/2, 8, 26, FLOOR_H, 0.3, matWall, true);
-
-// Столовая
-createBox(28, -0.1, 0, 26, 0.2, 16, matFloor, true);
-createBox(28, FLOOR_H, 0, 26, 0.2, 16, matWall, false);
-createBox(41, FLOOR_H/2, 0, 0.3, FLOOR_H, 16, matWall, true);
-createBox(28, FLOOR_H/2, -8, 26, FLOOR_H, 0.3, matWall, true);
-createBox(28, FLOOR_H/2, 8, 26, FLOOR_H, 0.3, matWall, true);
-
-// Лестница
-for(let i=0; i<10; i++) { createBox(22 - i*1.2, i*0.45, 0, 1.2, 0.45, 6, matMetal, false); }
-createBox(10, 4.4, 0, 4, 0.2, 8, matFloor, true);
-
-// ==========================================
-// 5. ДЕТАЛИ: МЯЧИ, ЕДА, СПОРТИНВЕНТАРЬ
-// ==========================================
-// --- СПОРТЗАЛ ---
-// Баскетбольное кольцо
-createBox(-35, 3.5, 0, 0.2, 0.2, 1, matMetal, false);
+createBox(-35, 3.5, 0, 0.2, 0.2, 1, matMetal, false); // Кольцо
 const ring = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.05, 8, 20), new THREE.MeshStandardMaterial({color:0xff3300}));
 ring.position.set(-34.5, 3.2, 0); ring.rotation.x = Math.PI/2; worldGroup.add(ring);
-// Ворота
-createBox(-40, 1, -4, 0.2, 2, 2, matMetal, false);
-createBox(-40, 1, 4, 0.2, 2, 2, matMetal, false);
-createBox(-40, 2, 0, 0.2, 0.2, 10, matMetal, false);
-// Скамейки
-createBox(-25, 0.3, -6, 4, 0.2, 1, matWood, true);
+createBox(-25, 0.3, -6, 4, 0.2, 1, matWood, true); // Скамейка
 createBox(-25, 0.3, 6, 4, 0.2, 1, matWood, true);
+
 // Мячи (Квест)
-const balls = [];
 for(let i=0; i<4; i++) {
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 16), new THREE.MeshStandardMaterial({color: i%2===0 ? 0xff8800 : 0xffffff}));
     ball.position.set(-25 + i*3, 0.3, -2 + (i%2)*2);
-    ball.castShadow = true;
     ball.userData = { type: 'ball' };
-    worldGroup.add(ball); interactables.push(ball); balls.push(ball);
+    worldGroup.add(ball); interactables.push(ball);
 }
 
-// --- СТОЛОВАЯ ---
-// Столы с едой
+// Столовая (Еда)
 for(let i=0; i<3; i++) {
     const tx = 20 + i*6;
-    createBox(tx, 0.4, 0, 4, 0.1, 1.5, matWood, true); // Стол
-    createBox(tx, 0.2, 0, 0.2, 0.4, 1.2, matMetal, false); // Ножка
-    
-    // Еда (тарелки)
+    createBox(tx, 0.4, 0, 4, 0.1, 1.5, matWood, true);
+    createBox(tx, 0.2, 0, 0.2, 0.4, 1.2, matMetal, false);
     for(let j=0; j<2; j++) {
         const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.05, 16), new THREE.MeshStandardMaterial({color: 0xffffff}));
-        plate.position.set(tx - 1 + j*2, 0.5, 0.2);
-        worldGroup.add(plate);
-        // Котлета/еда
+        plate.position.set(tx - 1 + j*2, 0.5, 0.2); worldGroup.add(plate);
         const food = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), new THREE.MeshStandardMaterial({color: 0x8b4513}));
-        food.position.set(tx - 1 + j*2, 0.55, 0.2);
-        food.scale.y = 0.5;
-        worldGroup.add(food);
+        food.position.set(tx - 1 + j*2, 0.55, 0.2); food.scale.y = 0.5; worldGroup.add(food);
     }
 }
-// Стойка раздачи с кастрюлями
-createBox(35, 0.5, 0, 6, 1, 2, matMetal, true);
-for(let i=0; i<2; i++) {
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.6, 16), new THREE.MeshStandardMaterial({color: 0xaaaaaa, metalness: 0.8}));
-    pot.position.set(34 + i*2, 1.3, 0);
-    worldGroup.add(pot);
-}
+createBox(35, 0.5, 0, 6, 1, 2, matMetal, true); // Раздача
 
 // ==========================================
-// 6. УЛИЦА
+// 5. УЛИЦА (С правильными фонарями)
 // ==========================================
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 100), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 }));
 ground.rotation.x = -Math.PI/2; ground.position.set(0, -0.1, -20); ground.receiveShadow = true; scene.add(ground);
 
+// Дома
 for (let i = 0; i < 15; i++) {
     const w = 10+Math.random()*10, h = 20+Math.random()*20, d = 10;
     const bx = -60+Math.random()*120, bz = -30-Math.random()*30;
     const b = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), new THREE.MeshStandardMaterial({color:0x11141a})); b.position.set(bx, h/2, bz); scene.add(b);
 }
+
+// Фонари (Исправлены: стоят на земле, светят вниз)
+for(let i=0; i<6; i++) {
+    const lx = -25 + i*10;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 7), matMetal); 
+    pole.position.set(lx, 3.5, -12); // Центр столба на высоте 3.5 (от 0 до 7)
+    scene.add(pole);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.3), new THREE.MeshBasicMaterial({color:0xffaa33})); 
+    head.position.set(lx, 7, -12); // Лампа на самом верху
+    scene.add(head);
+    const spot = new THREE.SpotLight(0xffaa33, 2, 20, Math.PI/3, 0.5, 1);
+    spot.position.set(lx, 7, -12); spot.target.position.set(lx, 0, -12); 
+    scene.add(spot); scene.add(spot.target);
+}
+
+// Снег
 const snowGeo = new THREE.BufferGeometry(); const snowPos = new Float32Array(2000*3);
 for(let i=0; i<2000; i++) { snowPos[i*3]=-60+Math.random()*120; snowPos[i*3+1]=Math.random()*25; snowPos[i*3+2]=-50+Math.random()*40; }
 snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
 const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.15, transparent: true, opacity: 0.8 })); scene.add(snow);
 
 // ==========================================
-// 7. КОТ И ИГРОК
+// 6. КОТ И ИГРОК
 // ==========================================
 const cat = new THREE.Group();
 const catMat = new THREE.MeshStandardMaterial({ color: 0xd97722, roughness: 0.9 });
@@ -358,7 +354,7 @@ document.addEventListener('mousemove', e => {
 });
 
 // ==========================================
-// 8. ФИЗИКА
+// 7. ФИЗИКА (Подъем по лестницам)
 // ==========================================
 function updatePhysics(dt) {
     if (player.pos.y < -5) player.pos.set(0, 1.7, 0); 
@@ -373,12 +369,22 @@ function updatePhysics(dt) {
     if (move.lengthSq() > 0) move.normalize();
     const sp = player.speed * (keys['ShiftLeft'] ? 1.6 : 1) * dt;
 
+    // УМНАЯ ФИЗИКА ВЫСОТЫ (Лестница 1->2 и 2->3)
     let floorY = 0;
     if (player.pos.x > 8 && player.pos.x < 22) {
-        floorY = ((player.pos.x - 8) / 14) * FLOOR_H;
-    } else if (player.pos.x <= 8) {
+        // Лестница 1 -> 2
+        floorY = ((22 - player.pos.x) / 14) * FLOOR_H;
+    } else if (player.pos.x <= 8 && player.pos.x >= -8) {
+        // 2 этаж
         floorY = FLOOR_H;
+    } else if (player.pos.x < -8 && player.pos.x > -22) {
+        // Лестница 2 -> 3
+        floorY = FLOOR_H + ((player.pos.x - (-22)) / 14) * FLOOR_H;
+    } else if (player.pos.x <= -22) {
+        // 3 этаж
+        floorY = FLOOR_H * 2;
     } else {
+        // 1 этаж (Холл, Спортзал, Столовая)
         floorY = 0;
     }
 
@@ -386,6 +392,7 @@ function updatePhysics(dt) {
     player.pos.y += player.velY * dt;
     if (player.pos.y - 1.7 <= floorY) { player.pos.y = floorY + 1.7; player.velY = 0; }
 
+    // КОЛЛИЗИИ СТЕН
     const r = player.radius;
     let nextX = player.pos.x + move.x * sp;
     let nextZ = player.pos.z + move.z * sp;
@@ -400,7 +407,7 @@ function updatePhysics(dt) {
 }
 
 // ==========================================
-// 9. ВЗАИМОДЕЙСТВИЕ И КВЕСТЫ
+// 8. ВЗАИМОДЕЙСТВИЕ И КВЕСТЫ
 // ==========================================
 const quests = { items: 0, balls: 0, gymClosed: false, stoveOff: false, lockerChecked: false, journalFound: false, powerOn: false };
 const promptUI = document.getElementById('prompt');
@@ -442,7 +449,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ==========================================
-// 10. ЦИКЛ
+// 9. ЦИКЛ
 // ==========================================
 let lastTime = performance.now();
 function animate() {
